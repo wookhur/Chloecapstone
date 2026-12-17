@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { sendMagicLink } from '../lib/auth';
+import { authRedirectError } from '../lib/supabase';
 import Icon, { BrandMark } from '../components/Icon';
 
 /**
@@ -35,11 +36,25 @@ function readableError(err: unknown): string {
   return raw;
 }
 
+/**
+ * The link was opened but didn't sign them in. By far the usual cause is that
+ * it had already been used: school mail filters open every link to scan it,
+ * and asking for a second link cancels the first.
+ */
+function linkFailureMessage(err: { code: string; description: string }): string {
+  if (/otp_expired|expired|invalid|access_denied/i.test(`${err.code} ${err.description}`)) {
+    return 'That sign-in link has expired or was already used. Request a new one below and open only the newest email.';
+  }
+  return `That sign-in link didn't work (${err.description}). Request a new one below.`;
+}
+
 export default function SignIn() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() =>
+    authRedirectError ? linkFailureMessage(authRedirectError) : null,
+  );
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

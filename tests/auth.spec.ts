@@ -119,4 +119,15 @@ test.describe('demo link for showing the app to someone', () => {
     await page.goto('/dashboard');
     await expect(page.locator('.signin-card')).toBeVisible();
   });
+
+  test('an expired link says so instead of silently showing the form again', async ({ page }) => {
+    await page.goto(
+      '/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired',
+    );
+
+    const banner = page.locator('.banner.error');
+    await expect(banner).toContainText('expired or was already used');
+    // The error is cleared from the address bar so a refresh starts clean.
+    await expect(page).not.toHaveURL(/error=/);
+  });
 });

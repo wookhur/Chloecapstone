@@ -50,6 +50,37 @@ export const isDemoRequested = demoRequested();
  */
 export const isSupabaseConfigured = Boolean(url && anonKey) && !isDemoRequested;
 
+/**
+ * Why a magic link didn't sign anyone in, if that's how this page was reached.
+ *
+ * A failed link comes back as `#error=…&error_code=otp_expired&error_description=…`.
+ * Supabase drops it on the floor, so without this the student lands on the
+ * sign-in screen again with no clue — it just looks like "the link doesn't
+ * work". Read before `createClient`, which starts consuming the URL.
+ */
+function readAuthRedirectError(): { code: string; description: string } | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const query = new URLSearchParams(window.location.search);
+  const error = params.get('error') ?? query.get('error');
+  if (!error) return null;
+  return {
+    code: params.get('error_code') ?? query.get('error_code') ?? error,
+    description:
+      params.get('error_description') ?? query.get('error_description') ?? error,
+  };
+}
+
+export const authRedirectError = readAuthRedirectError();
+
 export const supabase = isSupabaseConfigured
   ? createClient(url!, anonKey!)
   : null;
+
+// Don't leave the error in the address bar: a refresh would show it again.
+if (authRedirectError && typeof window !== 'undefined') {
+  const clean = new URL(window.location.href);
+  clean.hash = '';
+  for (const k of ['error', 'error_code', 'error_description']) clean.searchParams.delete(k);
+  window.history.replaceState(null, '', clean.toString());
+}
