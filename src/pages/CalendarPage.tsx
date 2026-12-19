@@ -704,6 +704,9 @@ function QuickAdd({
           ) : toClass ? (
             <span className="quick-add-why">Everyone in {cls.name} gets this, with your name on it.</span>
           ) : null}
+          {/* Said where the post is made, because a school that hears
+              "students post the homework" will ask, and this is the answer. */}
+          {toClass && <p className="quick-add-honest">Class posts share due dates, not answers.</p>}
         </div>
       )}
     </div>

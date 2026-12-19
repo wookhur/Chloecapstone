@@ -550,6 +550,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .quick-add-audience .toggle { padding: 0.2rem 0.7rem; }
 .quick-add-audience .toggle:disabled { color: var(--ink-faint); cursor: not-allowed; }
 .quick-add-why { font-size: var(--text-sm); color: var(--ink-soft); }
+.quick-add-honest { flex-basis: 100%; margin: 0; font-size: var(--text-sm); font-weight: 500; color: var(--ink); }
 .repeat-row { margin-bottom: var(--space-3); }
 
 /* "Remind me the night before": one switch under the calendar. */

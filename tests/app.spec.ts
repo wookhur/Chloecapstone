@@ -221,9 +221,12 @@ test.describe('calendar', () => {
     const justMe = box.getByRole('button', { name: 'Just me' });
     const myClass = box.getByRole('button', { name: 'My class' });
     await expect(justMe).toHaveAttribute('aria-pressed', 'true');
+    await expect(box.locator('.quick-add-honest')).toHaveCount(0);
     await expect(myClass).toBeEnabled();
     await myClass.click();
     await expect(box).toContainText('Everyone in Algebra II gets this');
+    // Where a class post is made, it says what it is (and only there).
+    await expect(box.locator('.quick-add-honest')).toHaveText('Class posts share due dates, not answers.');
     await box.getByRole('button', { name: 'Post', exact: true }).click();
 
     // A real assignment: a pastel bar, not a grey event, and no course suffix.
