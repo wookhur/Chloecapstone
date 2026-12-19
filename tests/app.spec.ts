@@ -1,5 +1,43 @@
 import { test, expect } from '@playwright/test';
-import { USERS, signInAs, navTo } from './helpers';
+import { USERS, signInAs, navTo, switchedOff } from './helpers';
+import { FEATURES } from '../src/lib/features';
+
+/**
+ * Phase 2: the app is the calendar plus the page where you pick classes. These
+ * only make sense with the rest switched off.
+ */
+test.describe('one app', () => {
+  test.skip(FEATURES.full, 'Only applies while FEATURES.full is false');
+
+  test('opening the app lands on the calendar', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/calendar$/);
+    await expect(page.locator('.calendar-grid')).toBeVisible();
+  });
+
+  test('the nav is Calendar and Courses, nothing else', async ({ page }) => {
+    await page.goto('/calendar');
+    await expect(page.locator('.rail-item')).toHaveText([/Calendar/, /Courses/]);
+  });
+
+  test('no link leads into a switched-off feature', async ({ page }) => {
+    await page.goto('/courses');
+    await expect(page.locator('a[href="/courses/import"]')).toHaveCount(0);
+
+    await page.goto('/courses/c-alg2/home');
+    const tabs = page.locator('.course-nav a');
+    await expect(tabs.first()).toBeVisible();
+    await expect(page.locator('.course-nav a:has-text("Discussions"), .course-nav a:has-text("Quizzes")')).toHaveCount(0);
+    await expect(page.locator('.course-content a[href*="discussions"]')).toHaveCount(0);
+  });
+
+  test('switched-off pages still exist behind the flag', async ({ page }) => {
+    // Routes stay registered: nothing was deleted, only hidden.
+    await page.goto('/discussions');
+    await expect(page.locator('.notfound')).toHaveCount(0);
+    await expect(page.locator('h1')).toContainText('Discussions');
+  });
+});
 
 test.describe('calendar', () => {
   test('assignments and personal events are distinguishable without color', async ({ page }) => {
@@ -100,6 +138,8 @@ test.describe('assignments', () => {
 });
 
 test.describe('practice quizzes', () => {
+  switchedOff();
+
   test('a blank middle choice does not shift the correct answer', async ({ page }) => {
     await page.goto('/courses/c-alg2/quizzes');
     await signInAs(page, USERS.mina);
@@ -141,6 +181,8 @@ test.describe('practice quizzes', () => {
 });
 
 test.describe('discussions', () => {
+  switchedOff();
+
   test('keyword search and date sort filter the list', async ({ page }) => {
     await page.goto('/discussions');
     await signInAs(page, USERS.mina);
@@ -176,6 +218,8 @@ test.describe('discussions', () => {
 });
 
 test.describe('counselor', () => {
+  switchedOff();
+
   test('scheduling puts the meeting on that student\'s calendar', async ({ page }) => {
     await page.goto('/counselor');
     await signInAs(page, USERS.rivera);
@@ -218,17 +262,22 @@ test.describe('resilience', () => {
   });
 
   test('a render crash shows a recoverable message, not a blank page', async ({ page }) => {
-    await page.goto('/dashboard');
-    await page.locator('.rail-item').first().waitFor();
+    // Open Courses once so its lazy chunk is already loaded, then go back to
+    // the calendar. Courses and Calendar are in the nav with or without
+    // FEATURES.full, so this holds either way.
+    await page.goto('/courses');
+    await page.locator('.data-table, .empty').first().waitFor();
+    await page.click('.rail-item:has-text("Calendar")');
+    await page.locator('.calendar-grid').waitFor();
 
     // Break a method every list render depends on, then force a re-render. The
-    // target route (To Do) is bundled eagerly, so the crash happens during
-    // render rather than while a lazy chunk is still loading.
+    // target route is already loaded, so the crash happens during render
+    // rather than while a lazy chunk is still loading.
     await page.evaluate(() => {
       const proto = Array.prototype as unknown as { map: unknown };
       proto.map = () => { throw new Error('simulated render crash'); };
     });
-    await page.click('.rail-item:has-text("To Do")').catch(() => {});
+    await page.click('.rail-item:has-text("Courses")').catch(() => {});
 
     await expect(page.locator('body')).toContainText('Something went wrong');
     await expect(page.locator('button:has-text("Reload")')).toBeVisible();
@@ -236,6 +285,8 @@ test.describe('resilience', () => {
 });
 
 test.describe('personal done checklist', () => {
+  switchedOff();
+
   test('ticking an assignment marks it done and removes it from Coming up', async ({ page }) => {
     await page.goto('/homework');
     await signInAs(page, USERS.mina);
@@ -289,6 +340,8 @@ test.describe('personal done checklist', () => {
 });
 
 test.describe('due-soon reminders', () => {
+  switchedOff();
+
   test('the dashboard leads with what is about to be late', async ({ page }) => {
     await page.goto('/dashboard');
     await signInAs(page, USERS.mina);
@@ -427,6 +480,8 @@ test.describe('bulk assignment entry', () => {
 });
 
 test.describe('counselor meeting requests', () => {
+  switchedOff();
+
   test('a student asks and the counselor books it onto their calendar', async ({ page }) => {
     await page.goto('/dashboard');
     await signInAs(page, USERS.mina);
@@ -481,6 +536,8 @@ test.describe('counselor meeting requests', () => {
 });
 
 test.describe('parent accounts', () => {
+  switchedOff();
+
   test('a guardian sees their student\'s upcoming work and meetings', async ({ page }) => {
     await page.goto('/dashboard');
     await signInAs(page, USERS.kim);
@@ -581,6 +638,8 @@ test.describe('course files', () => {
 });
 
 test.describe('class question bank', () => {
+  switchedOff();
+
   test('practices every card the class made, shuffled and de-duplicated', async ({ page }) => {
     await page.goto('/courses/c-alg2/quizzes');
     await signInAs(page, USERS.mina);
@@ -646,6 +705,8 @@ test.describe('class question bank', () => {
 });
 
 test.describe('counselor availability', () => {
+  switchedOff();
+
   test('a student books a posted time and it lands on their calendar', async ({ page }) => {
     await page.goto('/dashboard');
     await signInAs(page, USERS.mina);
@@ -713,6 +774,8 @@ test.describe('counselor availability', () => {
 });
 
 test.describe('weekly digest', () => {
+  switchedOff();
+
   test('previews the week ahead the way the email will read it', async ({ page }) => {
     await page.goto('/dashboard');
     await signInAs(page, USERS.mina);
@@ -810,6 +873,7 @@ test.describe('subject colour', () => {
 
 test.describe('empty states', () => {
   test('a tab with nothing in it says what belongs there', async ({ page }) => {
+    switchedOff();
     // Spanish III has no quizzes, which is the ordinary "nobody has made one
     // yet" case rather than an error.
     await page.goto('/courses/c-span/quizzes');
@@ -846,6 +910,7 @@ test.describe('broken links', () => {
   });
 
   test('a real page belonging to another role redirects without comment', async ({ page }) => {
+    switchedOff();
     await page.goto('/dashboard');
     await signInAs(page, USERS.kim);
 

@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { NavLink, Navigate, Route, Routes, matchPath, useLocation } from 'react-router-dom';
 import { useApp } from './context/AppContext';
 import { isDemoRequested } from './lib/supabase';
+import { FEATURES } from './lib/features';
 import Dashboard from './pages/Dashboard';
 import Feed from './pages/Feed';
 import SignIn from './pages/SignIn';
@@ -27,18 +28,27 @@ interface NavItem {
   label: string;
 }
 
-const STUDENT_TEACHER_NAV: NavItem[] = [
-  { to: '/dashboard', glyph: 'home', label: 'Dashboard' },
-  { to: '/courses', glyph: 'courses', label: 'Courses' },
-  { to: '/calendar', glyph: 'calendar', label: 'Calendar' },
-  { to: '/discussions', glyph: 'discussions', label: 'Discussions' },
-  { to: '/homework', glyph: 'checklist', label: 'To Do' },
-];
+const STUDENT_TEACHER_NAV: NavItem[] = FEATURES.full
+  ? [
+      { to: '/dashboard', glyph: 'home', label: 'Dashboard' },
+      { to: '/courses', glyph: 'courses', label: 'Courses' },
+      { to: '/calendar', glyph: 'calendar', label: 'Calendar' },
+      { to: '/discussions', glyph: 'discussions', label: 'Discussions' },
+      { to: '/homework', glyph: 'checklist', label: 'To Do' },
+    ]
+  : // The calendar is the app; Courses stays because picking your classes is
+    // what puts anything on it.
+    [
+      { to: '/calendar', glyph: 'calendar', label: 'Calendar' },
+      { to: '/courses', glyph: 'courses', label: 'Courses' },
+    ];
 
-const COUNSELOR_NAV: NavItem[] = [
-  { to: '/counselor', glyph: 'compass', label: 'Counselor' },
-  { to: '/calendar', glyph: 'calendar', label: 'Calendar' },
-];
+const COUNSELOR_NAV: NavItem[] = FEATURES.full
+  ? [
+      { to: '/counselor', glyph: 'compass', label: 'Counselor' },
+      { to: '/calendar', glyph: 'calendar', label: 'Calendar' },
+    ]
+  : [{ to: '/calendar', glyph: 'calendar', label: 'Calendar' }];
 
 // Guardians get one read-only screen; nothing here is theirs to edit.
 const PARENT_NAV: NavItem[] = [{ to: '/family', glyph: 'family', label: 'Family' }];
@@ -156,7 +166,13 @@ export default function App() {
 
   const isCounselor = currentUser?.role === 'counselor';
   const isParent = currentUser?.role === 'parent';
-  const home = isCounselor ? '/counselor' : isParent ? '/family' : '/dashboard';
+  // The family view is the only screen a guardian has, so it stays their home
+  // even while it's switched off; there is no link into it from anywhere else.
+  const home = isParent
+    ? '/family'
+    : FEATURES.full
+      ? (isCounselor ? '/counselor' : '/dashboard')
+      : '/calendar';
   const nav = isCounselor ? COUNSELOR_NAV : isParent ? PARENT_NAV : STUDENT_TEACHER_NAV;
 
   return (
@@ -211,16 +227,22 @@ export default function App() {
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
               </optgroup>
-              <optgroup label="Parents">
-                {profiles.filter((p) => p.role === 'parent').map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </optgroup>
-              <optgroup label="Counselors">
-                {profiles.filter((p) => p.role === 'counselor').map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </optgroup>
+              {/* Parent and counselor accounts open switched-off screens, so the
+                  demo only offers them when the whole app is on. */}
+              {FEATURES.full && (
+                <>
+                  <optgroup label="Parents">
+                    {profiles.filter((p) => p.role === 'parent').map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Counselors">
+                    {profiles.filter((p) => p.role === 'counselor').map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </optgroup>
+                </>
+              )}
             </select>
           </div>
           )}
@@ -244,8 +266,9 @@ export default function App() {
                 <>
                   <strong>Sample data.</strong> Everyone and everything here is
                   made up, and nothing you change is saved. Switch accounts
-                  above to see it as a student, a teacher, a counsellor or a
-                  parent. <a href="?demo=0">Leave the demo</a>
+                  above to see it as{' '}
+                  {FEATURES.full ? 'a student, a teacher, a counsellor or a parent' : 'a student or a teacher'}
+                  . <a href="?demo=0">Leave the demo</a>
                 </>
               ) : isLocal ? (
                 <>

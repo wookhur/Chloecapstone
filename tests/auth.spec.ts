@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { FEATURES } from '../src/lib/features';
 
 /**
  * These run against the build that has Supabase env vars set (see
@@ -94,8 +95,10 @@ test.describe('demo link for showing the app to someone', () => {
     // teacher can see the teacher view without one being created for them.
     const options = await page.locator('#user option').allTextContents();
     expect(options.some((o) => o.includes('Ms. Anderson'))).toBe(true);
-    expect(options.some((o) => o.includes('Rivera'))).toBe(true);
-    expect(options.some((o) => o.includes('Kim'))).toBe(true);
+    // Counselor and parent accounts only open switched-off screens, so the
+    // demo offers them only when the whole app is on.
+    expect(options.some((o) => o.includes('Ms. Rivera'))).toBe(FEATURES.full);
+    expect(options.some((o) => o.includes('Sun-Hee Kim'))).toBe(FEATURES.full);
   });
 
   test('demo mode survives navigating around', async ({ page }) => {

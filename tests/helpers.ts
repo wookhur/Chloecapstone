@@ -1,4 +1,14 @@
-import type { Page } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
+import { FEATURES } from '../src/lib/features';
+
+/**
+ * Skip the current describe block, or the test it's called in, while Phase 2
+ * has the feature it covers switched off. Nothing is deleted: set FEATURES.full
+ * to true and these run again.
+ */
+export function switchedOff() {
+  test.skip(!FEATURES.full, 'Switched off in Phase 2; runs again with FEATURES.full');
+}
 
 /** Demo profile ids from src/lib/demoData.ts. */
 export const USERS = {

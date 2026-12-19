@@ -2,6 +2,7 @@ import { NavLink, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { accent, subjectColor } from '../../lib/subjectColor';
 import { displayName } from '../../lib/names';
+import { FEATURES } from '../../lib/features';
 import CourseHome from './CourseHome';
 import AnnouncementsTab from './AnnouncementsTab';
 import AssignmentsTab from './AssignmentsTab';
@@ -16,8 +17,14 @@ const COURSE_NAV = [
   { to: 'home', label: 'Home' },
   { to: 'announcements', label: 'Announcements' },
   { to: 'assignments', label: 'Assignments' },
-  { to: 'discussions', label: 'Discussions' },
-  { to: 'quizzes', label: 'Practice Quizzes' },
+  // Switched off with the rest of Discussions and Practice quizzes; their
+  // routes below stay, so the flag brings the tabs straight back.
+  ...(FEATURES.full
+    ? [
+        { to: 'discussions', label: 'Discussions' },
+        { to: 'quizzes', label: 'Practice Quizzes' },
+      ]
+    : []),
   { to: 'people', label: 'People' },
   { to: 'files', label: 'Files' },
 ];
