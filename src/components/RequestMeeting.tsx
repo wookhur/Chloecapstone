@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import * as repo from '../lib/repository';
 import { displayName } from '../lib/names';
-import { parseISO, today } from '../lib/dates';
+import { DATE_LOCALE, parseISO, today } from '../lib/dates';
 
 /**
  * The student half of counselor scheduling. Previously only a counselor could
@@ -150,7 +150,7 @@ export default function RequestMeeting() {
                 <option value="">Ask for a time instead…</option>
                 {openSlots.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {parseISO(s.date).toLocaleDateString(undefined, {
+                    {parseISO(s.date).toLocaleDateString(DATE_LOCALE, {
                       weekday: 'short',
                       month: 'short',
                       day: 'numeric',
@@ -212,7 +212,7 @@ export default function RequestMeeting() {
                 <strong>{r.reason}</strong>
                 <div className="meta mt-1">
                   {displayName(profileById(r.counselor_id ?? ''))} ·{' '}
-                  {parseISO(r.created_at.slice(0, 10)).toLocaleDateString(undefined, {
+                  {parseISO(r.created_at.slice(0, 10)).toLocaleDateString(DATE_LOCALE, {
                     month: 'short',
                     day: 'numeric',
                   })}

@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import Calendar from '../components/Calendar';
 import AssignmentCard from '../components/AssignmentCard';
 import * as repo from '../lib/repository';
-import { MONTH_NAMES, parseISO, repeatDates, today, type Repeat } from '../lib/dates';
+import { DATE_LOCALE, MONTH_NAMES, parseISO, repeatDates, today, type Repeat } from '../lib/dates';
 import { accent, subjectColor } from '../lib/subjectColor';
 import { displayName } from '../lib/names';
 import { buildICS, downloadICS } from '../lib/ical';
@@ -325,7 +325,7 @@ function EventCard({
               <span className="legend-dot" style={{ background: cat.color }} />
               {cat.label}
             </span>{' '}
-            {new Date(event.date + 'T00:00:00').toLocaleDateString(undefined, {
+            {new Date(event.date + 'T00:00:00').toLocaleDateString(DATE_LOCALE, {
               weekday: 'long',
               month: 'short',
               day: 'numeric',
@@ -477,7 +477,7 @@ const shortDate = (iso: string) => {
 };
 
 const previewDate = (iso: string) =>
-  new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', {
+  new Date(iso + 'T00:00:00').toLocaleDateString(DATE_LOCALE, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',

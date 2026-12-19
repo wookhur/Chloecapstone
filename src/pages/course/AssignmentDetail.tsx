@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import DoneCheckbox from '../../components/DoneCheckbox';
-import { dueLabel, parseISO } from '../../lib/dates';
+import { DATE_LOCALE, dueLabel, parseISO } from '../../lib/dates';
 import type { ClassInfo } from '../../lib/types';
 import Icon, { ASSIGNMENT_ICON } from '../../components/Icon';
 
@@ -30,7 +30,7 @@ export default function AssignmentDetail({ cls }: { cls: ClassInfo }) {
         <DoneCheckbox assignment={assignment} label />
         <span className="chip capitalize">{assignment.type}</span>{' '}
         <span className={overdue ? 'due overdue' : 'due'}>
-          Due {parseISO(assignment.due_date).toLocaleDateString(undefined, {
+          Due {parseISO(assignment.due_date).toLocaleDateString(DATE_LOCALE, {
             weekday: 'long',
             month: 'short',
             day: 'numeric',

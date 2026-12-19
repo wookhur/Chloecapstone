@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import * as repo from '../lib/repository';
-import { today, parseISO } from '../lib/dates';
+import { DATE_LOCALE, today, parseISO } from '../lib/dates';
 import { displayName, firstName } from '../lib/names';
 import Availability from './counselor/Availability';
 import RequestQueue from './counselor/RequestQueue';
@@ -144,7 +144,7 @@ export default function Counselor() {
                 <div>
                   <strong>{displayName(profileById(m.owner_id))}</strong>
                   <div className="meta mt-1">
-                    {parseISO(m.date).toLocaleDateString(undefined, {
+                    {parseISO(m.date).toLocaleDateString(DATE_LOCALE, {
                       weekday: 'short',
                       month: 'short',
                       day: 'numeric',
@@ -167,7 +167,7 @@ export default function Counselor() {
               <li key={m.id} className="list-row">
                 <span className="muted">
                   {displayName(profileById(m.owner_id))} ·{' '}
-                  {parseISO(m.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                  {parseISO(m.date).toLocaleDateString(DATE_LOCALE, { month: 'short', day: 'numeric' })}
                 </span>
                 <button className="btn danger small" onClick={() => cancel(m.id)}>Remove</button>
               </li>

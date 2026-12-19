@@ -21,6 +21,13 @@ export function toISODate(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/**
+ * The one locale every date the app shows is written in. Passing undefined
+ * instead follows the browser, so a Korean phone read "12월 19일 토요일" in an
+ * otherwise English app. Pinned, the app reads the same on any device.
+ */
+export const DATE_LOCALE = 'en-GB';
+
 export function today(): string {
   return toISODate(new Date());
 }

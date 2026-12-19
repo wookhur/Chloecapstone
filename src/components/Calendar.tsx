@@ -10,6 +10,7 @@ import {
   toISODate,
   weekCells,
   type CalendarCell,
+  DATE_LOCALE,
 } from '../lib/dates';
 import { pastelVars, subjectPastel } from '../lib/subjectPastel';
 import {
@@ -98,7 +99,7 @@ const categoryStyle = (cat: CalendarEvent['category']) =>
   CALENDAR_CATEGORIES.find((c) => c.key === cat) ?? CALENDAR_CATEGORIES[0];
 
 const longDate = (iso: string) =>
-  parseISO(iso).toLocaleDateString(undefined, {
+  parseISO(iso).toLocaleDateString(DATE_LOCALE, {
     weekday: 'long',
     month: 'long',
     day: 'numeric',

@@ -4,6 +4,7 @@ import * as repo from '../../lib/repository';
 import type { ClassInfo } from '../../lib/types';
 import { displayName } from '../../lib/names';
 import EmptyState from '../../components/EmptyState';
+import { DATE_LOCALE } from '../../lib/dates';
 
 export default function AnnouncementsTab({ cls }: { cls: ClassInfo }) {
   const { currentUser, announcements, profileById, refresh } = useApp();
@@ -80,7 +81,7 @@ export default function AnnouncementsTab({ cls }: { cls: ClassInfo }) {
               <div className="row-between">
                 <strong>{an.title}</strong>
                 <span className="meta">
-                  {new Date(an.created_at).toLocaleDateString(undefined, {
+                  {new Date(an.created_at).toLocaleDateString(DATE_LOCALE, {
                     weekday: 'short',
                     month: 'short',
                     day: 'numeric',

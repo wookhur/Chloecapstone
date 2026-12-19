@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { dueLabel, today } from '../lib/dates';
+import { DATE_LOCALE, dueLabel, today } from '../lib/dates';
 import { subjectColor } from '../lib/subjectColor';
 import DueSoon from '../components/DueSoon';
 import RequestMeeting from '../components/RequestMeeting';
@@ -136,7 +136,7 @@ export default function Dashboard() {
                           </p>
                         </div>
                         <span className="meta">
-                          {new Date(an.created_at).toLocaleDateString(undefined, {
+                          {new Date(an.created_at).toLocaleDateString(DATE_LOCALE, {
                             month: 'short',
                             day: 'numeric',
                           })}
