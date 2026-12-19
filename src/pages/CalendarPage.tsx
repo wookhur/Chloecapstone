@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import Calendar from '../components/Calendar';
 import AssignmentCard from '../components/AssignmentCard';
 import * as repo from '../lib/repository';
-import { today } from '../lib/dates';
+import { MONTH_NAMES, parseISO, repeatDates, today, type Repeat } from '../lib/dates';
 import { accent, subjectColor } from '../lib/subjectColor';
 import { displayName } from '../lib/names';
 import { buildICS, downloadICS } from '../lib/ical';
@@ -295,20 +295,29 @@ function EventForm({
   const [date, setDate] = useState(initialDate);
   const [category, setCategory] = useState<CalendarEventCategory>('event');
   const [note, setNote] = useState('');
+  const [repeat, setRepeat] = useState<Repeat>('none');
+  const [until, setUntil] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // A repeat is written as real dated rows, so say what that means first.
+  const { dates, capped } = repeatDates(date, until, repeat);
+  const repeating = repeat !== 'none';
+  const ready = Boolean(title.trim() && date && (!repeating || (until && dates.length > 0)));
+
   const submit = async () => {
-    if (!title.trim() || !date) return;
+    if (!ready) return;
     setBusy(true);
     try {
-      await repo.createCalendarEvent({
-        owner_id: ownerId,
-        title: title.trim(),
-        date,
-        category,
-        note: note.trim() || null,
-        created_by: ownerId, // personal event — added by the owner
-      });
+      await repo.createCalendarEvents(
+        dates.map((d) => ({
+          owner_id: ownerId,
+          title: title.trim(),
+          date: d,
+          category,
+          note: note.trim() || null,
+          created_by: ownerId, // personal event — added by the owner
+        })),
+      );
       await onDone();
     } finally {
       setBusy(false);
@@ -343,20 +352,55 @@ aria-label="What is it?"             value={title}
         <label>Note <span className="hint">(optional)</span></label>
         <input aria-label="Note" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
+      <div className="inline form-row repeat-row">
+        <div className="field w-mid">
+          <label>Repeat</label>
+          <select aria-label="Repeat" value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}>
+            <option value="none">Doesn't repeat</option>
+            <option value="weekly">Every week</option>
+            <option value="fortnightly">Every two weeks</option>
+          </select>
+        </div>
+        {repeating && (
+          <div className="field w-date">
+            <label>Until</label>
+            <input aria-label="Until" type="date" min={date} value={until} onChange={(e) => setUntil(e.target.value)} />
+          </div>
+        )}
+      </div>
+      {repeating && (
+        <p className="repeat-summary" aria-live="polite">
+          {!until
+            ? 'Pick an end date to see what this creates.'
+            : dates.length === 0
+              ? 'The end date is before the first date.'
+              : (dates.length === 1
+                  ? `Creates 1 item, ${shortDate(dates[0])}`
+                  : `Creates ${dates.length} items, ${shortDate(dates[0])} – ${shortDate(dates[dates.length - 1])}`) +
+                (capped ? ' (the most it makes at once; add more later)' : '') +
+                '. Each is its own item, so deleting one leaves the rest.'}
+        </p>
+      )}
       <div className="row-between">
         <span className="muted text-xs">
           Events are personal — only you see them on your calendar.
         </span>
         <div className="inline gap-1">
           <button className="btn ghost small" onClick={onCancel}>Cancel</button>
-          <button className="btn small" disabled={!title.trim() || !date || busy} onClick={submit}>
-            {busy ? 'Adding…' : 'Add to calendar'}
+          <button className="btn small" disabled={!ready || busy} onClick={submit}>
+            {busy ? 'Adding…' : repeating && dates.length > 1 ? `Add ${dates.length} to calendar` : 'Add to calendar'}
           </button>
         </div>
       </div>
     </div>
   );
 }
+
+/** "Jan 9" */
+const shortDate = (iso: string) => {
+  const d = parseISO(iso);
+  return `${MONTH_NAMES[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
+};
 
 const previewDate = (iso: string) =>
   new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', {

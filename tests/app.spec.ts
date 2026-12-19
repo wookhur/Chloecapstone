@@ -211,6 +211,38 @@ test.describe('calendar', () => {
     await expect(page.locator('.card input[aria-label="Date"]')).toHaveValue(isoDate(1));
   });
 
+  test('a repeat writes one dated item per week, says how many first, and deletes one at a time', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    await page.click('.quick-add button:has-text("More options")');
+    await page.fill('input[aria-label="What is it?"]', 'Piano lesson');
+    await expect(page.locator('.card input[aria-label="Date"]')).toHaveValue(isoDate(0));
+
+    await page.selectOption('select[aria-label="Repeat"]', 'fortnightly');
+    await page.fill('input[aria-label="Until"]', isoDate(27));
+    await expect(page.locator('.repeat-summary')).toContainText('Creates 2 items');
+    await page.selectOption('select[aria-label="Repeat"]', 'weekly');
+    await expect(page.locator('.repeat-summary')).toContainText('Creates 4 items');
+    await page.click('button:has-text("Add 4 to calendar")');
+
+    // One real item in each of the next four weeks, and none after.
+    await page.click('.calendar-view button:has-text("Week")');
+    const lesson = page.locator('.calendar-item', { hasText: 'Piano lesson' });
+    for (let week = 0; week < 4; week++) {
+      await expect(lesson).toHaveCount(1);
+      await page.click('button[aria-label="Next week"]');
+    }
+    await expect(lesson).toHaveCount(0);
+
+    // Deleting this week's leaves next week's.
+    await page.click('.calendar-nav button:has-text("Today")');
+    await lesson.click();
+    await page.click('.section:has-text("Selected event") .btn.danger');
+    await expect(lesson).toHaveCount(0);
+    await page.click('button[aria-label="Next week"]');
+    await expect(lesson).toHaveCount(1);
+  });
+
   test('a counseling meeting shows who scheduled it and cannot be deleted by the student', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);

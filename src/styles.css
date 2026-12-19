@@ -541,6 +541,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .quick-add-note { color: var(--ink); font-weight: 500; }
 .quick-sep { color: var(--ink-faint); }
 .quick-add-title { color: var(--ink); }
+.repeat-row { margin-bottom: var(--space-3); }
+.repeat-summary { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--ink-soft); }
 .calendar-empty { margin-bottom: var(--space-3); }
 .calendar-grid {
   /* minmax(0, 1fr), not 1fr: a bare 1fr track refuses to shrink below its

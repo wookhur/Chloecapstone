@@ -174,3 +174,22 @@ export function weekCells(startISO: string): CalendarCell[] {
     return { date: parseISO(iso), iso, inMonth: true, isToday: iso === todayISO, isPast: iso < todayISO };
   });
 }
+
+export type Repeat = 'none' | 'weekly' | 'fortnightly';
+
+/**
+ * The dates a repeating item lands on: `startISO`'s weekday, every week or
+ * every other week, up to `endISO`. Built on weeklyDates(), so the same
+ * 60-date cap applies. `capped` says the range asked for more than that.
+ */
+export function repeatDates(
+  startISO: string,
+  endISO: string,
+  repeat: Repeat,
+): { dates: string[]; capped: boolean } {
+  if (repeat === 'none' || !endISO) return { dates: [startISO], capped: false };
+  const weekly = weeklyDates(startISO, endISO, parseISO(startISO).getDay());
+  const capped = weekly.length === 60 && addDays(weekly[59], 7) <= endISO;
+  const dates = repeat === 'weekly' ? weekly : weekly.filter((_, i) => i % 2 === 0);
+  return { dates, capped };
+}
