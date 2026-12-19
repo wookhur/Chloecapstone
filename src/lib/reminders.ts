@@ -1,4 +1,4 @@
-import { parseISO, today, toISODate } from './dates';
+import { addDays, parseISO, today, toISODate } from './dates';
 import type { Assignment } from './types';
 
 /**
@@ -46,14 +46,18 @@ export function notificationsEnabled(): boolean {
   return Notification.permission === 'granted' && localStorage.getItem(PERMISSION_KEY) === 'on';
 }
 
-/** Ask the browser for permission; resolves to whether reminders are now on. */
-export async function enableNotifications(): Promise<boolean> {
-  if (!notificationsSupported) return false;
+/**
+ * Ask the browser for permission, at the moment the person switches reminders
+ * on (never on page load). Resolves to the outcome, so a refusal can be said
+ * plainly instead of leaving the switch looking on.
+ */
+export async function enableNotifications(): Promise<'on' | 'denied' | 'unsupported'> {
+  if (!notificationsSupported) return 'unsupported';
   const permission =
     Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
   const granted = permission === 'granted';
   localStorage.setItem(PERMISSION_KEY, granted ? 'on' : 'off');
-  return granted;
+  return granted ? 'on' : 'denied';
 }
 
 export function disableNotifications() {
@@ -103,6 +107,36 @@ export function notifyDueSoon(assignments: Assignment[]): number {
   }
 
   pending.forEach((a) => already.add(a.id));
+  rememberSent(already);
+  return pending.length;
+}
+
+// --- The night before ---------------------------------------------------------
+
+/** From this hour on, the evening before a due date counts as "the night before". */
+export const NIGHT_BEFORE_HOUR = 18;
+
+/**
+ * The calendar's "Remind me the night before": in the evening, one notification
+ * for unfinished work due tomorrow. The caller passes only unfinished work, so
+ * nothing already ticked off is news. Once per assignment, so reopening the app
+ * the same evening stays quiet. Returns how many were included.
+ */
+export function notifyNightBefore(unfinished: Assignment[], now: Date = new Date()): number {
+  if (!notificationsEnabled() || now.getHours() < NIGHT_BEFORE_HOUR) return 0;
+
+  const tomorrow = addDays(toISODate(now), 1);
+  const already = sentToday();
+  // Kept apart from the dashboard's due-soon alerts, which may have fired earlier.
+  const key = (a: Assignment) => `eve:${a.id}`;
+  const pending = unfinished.filter((a) => a.due_date === tomorrow && !already.has(key(a)));
+  if (pending.length === 0) return 0;
+
+  new Notification(
+    pending.length === 1 ? 'Due tomorrow' : `${pending.length} things due tomorrow`,
+    { body: pending.slice(0, 4).map((a) => a.title).join('\n'), tag: 'hwhub-night-before' },
+  );
+  pending.forEach((a) => already.add(key(a)));
   rememberSent(already);
   return pending.length;
 }

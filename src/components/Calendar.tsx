@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   MONTH_NAMES,
   WEEKDAY_NAMES,
+  addDays,
   monthGrid,
   parseISO,
+  startOfWeek,
   today as todayISO,
   toISODate,
+  weekCells,
   type CalendarCell,
 } from '../lib/dates';
 import { pastelVars, subjectPastel } from '../lib/subjectPastel';
@@ -25,6 +28,38 @@ interface Props {
   onSelectEvent?: (e: CalendarEvent) => void;
   /** Called when a day cell's "+" is clicked, to add an event on that date. */
   onAddOnDate?: (iso: string) => void;
+  /**
+   * Whether the viewer has ticked an assignment off. Only students can, so
+   * leave it out for anyone else and nothing is ever shown as overdue.
+   */
+  isDone?: (assignmentId: string) => boolean;
+  /**
+   * The page's own controls (filters, actions), placed between the month row
+   * and the grid. Given the Month / Week switch on a phone, where the month
+   * row has no room for it, to put first on the chip row; null on a desktop.
+   */
+  toolbar?: (viewSwitch: ReactNode) => ReactNode;
+  /** Phone only: Export sits on the month row as an icon, after the arrows. */
+  onExport?: () => void;
+}
+
+/**
+ * Class names for an assignment's state. Done work fades wherever it sits.
+ * Work that is past due and not done is the most urgent thing on the
+ * calendar, so it is the one thing on a past day that does not fade.
+ */
+function assignmentState(
+  a: Assignment,
+  isPast: boolean,
+  isDone?: (id: string) => boolean,
+): { done: boolean; overdue: boolean; className: string } {
+  const done = isDone?.(a.id) ?? false;
+  const overdue = Boolean(isDone) && isPast && !done;
+  return {
+    done,
+    overdue,
+    className: (done ? ' is-done' : '') + (overdue ? ' is-overdue' : ''),
+  };
 }
 
 /** How many items a day cell shows before collapsing the rest behind "+N more". */
@@ -33,6 +68,31 @@ const MAX_ITEMS = 4;
 const MAX_DOTS = 3;
 /** Same width as the phone breakpoint in styles.css. */
 const PHONE = '(max-width: 640px)';
+
+type View = 'month' | 'week';
+/** The chosen view, kept across reloads. */
+const VIEW_KEY = 'hwhub.calendar.view';
+
+function savedView(): View {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'week' ? 'week' : 'month';
+  } catch {
+    return 'month';
+  }
+}
+
+const SHORT_MONTH = (d: Date) => MONTH_NAMES[d.getMonth()].slice(0, 3);
+
+/** "Dec 13 – 19", or "Dec 27 – Jan 2" when the week crosses a month. */
+function weekTitle(startISO: string): string {
+  const start = parseISO(startISO);
+  const end = parseISO(addDays(startISO, 6));
+  const right = start.getMonth() === end.getMonth()
+    ? `${end.getDate()}`
+    : `${SHORT_MONTH(end)} ${end.getDate()}`;
+  const year = end.getFullYear() === new Date().getFullYear() ? '' : `, ${end.getFullYear()}`;
+  return `${SHORT_MONTH(start)} ${start.getDate()} – ${right}${year}`;
+}
 
 const categoryStyle = (cat: CalendarEvent['category']) =>
   CALENDAR_CATEGORIES.find((c) => c.key === cat) ?? CALENDAR_CATEGORIES[0];
@@ -73,17 +133,26 @@ export default function Calendar({
   onSelectAssignment,
   onSelectEvent,
   onAddOnDate,
+  isDone,
+  toolbar,
+  onExport,
 }: Props) {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
   /** Desktop: the day whose full item list is expanded (by clicking "+N more"). */
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
-  /** Phone: the day whose items are listed under the grid. */
+  /**
+   * The day in focus. On a phone, the one listed under the grid. In every
+   * layout, the day whose week opens when switching to week view.
+   */
   const [selectedDay, setSelectedDay] = useState(todayISO());
+  const [view, setViewState] = useState<View>(savedView);
+  /** Week view: the Sunday that starts the week shown. */
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(todayISO()));
   const isPhone = useMediaQuery(PHONE);
 
-  const cells = monthGrid(year, month);
+  const cells = view === 'week' ? weekCells(weekStart) : monthGrid(year, month);
 
   const assignmentsByDay = new Map<string, Assignment[]>();
   for (const a of assignments) {
@@ -102,7 +171,34 @@ export default function Calendar({
     events: eventsByDay.get(iso) ?? [],
   });
 
+  const setView = (next: View) => {
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // Private mode can refuse storage; the view still switches for now.
+    }
+    setExpandedDay(null);
+    if (next === 'week') {
+      setWeekStart(startOfWeek(selectedDay));
+    } else if (view === 'week') {
+      // Back to the month holding the day in focus.
+      const d = parseISO(selectedDay);
+      setYear(d.getFullYear());
+      setMonth(d.getMonth());
+    }
+    setViewState(next);
+  };
+
+  // In week view the arrows step a week; Today lands on the week containing it.
+  const stepWeek = (delta: number) => {
+    const start = addDays(weekStart, delta * 7);
+    setWeekStart(start);
+    const t = todayISO();
+    setSelectedDay(t >= start && t <= addDays(start, 6) ? t : start);
+  };
+
   const step = (delta: number) => {
+    if (view === 'week') return stepWeek(delta);
     const d = new Date(year, month + delta, 1);
     setYear(d.getFullYear());
     setMonth(d.getMonth());
@@ -116,9 +212,32 @@ export default function Calendar({
   const goToday = () => {
     setYear(today.getFullYear());
     setMonth(today.getMonth());
+    setWeekStart(startOfWeek(todayISO()));
     setExpandedDay(null);
     setSelectedDay(todayISO());
   };
+
+  // One choice of two, so one segmented track rather than two buttons.
+  const viewSwitch = (
+    <div className="toggle-group calendar-view" role="group" aria-label="Calendar view">
+      {(['month', 'week'] as const).map((v) => (
+        <button
+          key={v}
+          className={`toggle ${view === v ? 'on' : ''}`}
+          aria-pressed={view === v}
+          onClick={() => setView(v)}
+        >
+          {v === 'month' ? 'Month' : 'Week'}
+        </button>
+      ))}
+    </div>
+  );
+
+  const unit = view === 'week' ? 'week' : 'month';
+  const title = view === 'week'
+    ? weekTitle(weekStart)
+    // A phone's month row also holds the view switch, so the month is short.
+    : `${MONTH_NAMES[month]} ${year}`;
 
   const cellClass = (cell: CalendarCell) =>
     'calendar-cell' +
@@ -128,33 +247,53 @@ export default function Calendar({
 
   return (
     <div className="calendar">
-      {isPhone ? (
-        // Phone: month on the left, small controls on the right, all on one line
-        // so the grid starts as high up the screen as it can.
-        <div className="calendar-head is-compact">
-          <h2>{MONTH_NAMES[month]} {year}</h2>
-          <div className="calendar-nav">
-            <button className="btn ghost small" onClick={goToday}>Today</button>
-            <button className="btn ghost small calendar-arrow" aria-label="Previous month" onClick={() => step(-1)}>
-              <Icon name="chevron-left" />
+      {/* One pattern on every screen: the month on the left as the page's
+          heading, Today and the arrows on the right. Only the sizes change.
+          The Month / Week switch sits left of Today on a desktop; a phone's
+          row is full, so there it leads the chip row instead. */}
+      <div className="calendar-head">
+        <h1 className="calendar-month">{title}</h1>
+        <div className="calendar-nav">
+          {!isPhone && viewSwitch}
+          <button className="btn ghost small" onClick={goToday}>Today</button>
+          <button className="btn ghost small calendar-arrow" aria-label={`Previous ${unit}`} title={`Previous ${unit}`} onClick={() => step(-1)}>
+            <Icon name="chevron-left" />
+          </button>
+          <button className="btn ghost small calendar-arrow" aria-label={`Next ${unit}`} title={`Next ${unit}`} onClick={() => step(1)}>
+            <Icon name="chevron-right" />
+          </button>
+          {/* On a phone the page's action buttons are gone from above the grid
+              (adding happens from the day list), so Export lives here. */}
+          {isPhone && onExport && (
+            <button className="btn ghost small calendar-arrow" aria-label="Export (.ics)" title="Export (.ics)" onClick={onExport}>
+              <Icon name="upload" />
             </button>
-            <button className="btn ghost small calendar-arrow" aria-label="Next month" onClick={() => step(1)}>
-              <Icon name="chevron-right" />
-            </button>
-          </div>
+          )}
         </div>
-      ) : (
-        <div className="calendar-head">
-          <button className="btn ghost small" onClick={() => step(-1)}>‹ Prev</button>
-          <div className="inline gap-2">
-            <h2>{MONTH_NAMES[month]} {year}</h2>
-            <button className="btn secondary small" onClick={goToday}>Today</button>
-          </div>
-          <button className="btn ghost small" onClick={() => step(1)}>Next ›</button>
-        </div>
-      )}
+      </div>
 
-      {isPhone ? (
+      {toolbar?.(isPhone ? viewSwitch : null)}
+
+      {isPhone && view === 'week' ? (
+        // Seven 50px columns would repeat the phone mistake the month grid
+        // fixed, so a phone's week is a list: each day and its rows, in order.
+        <div className="calendar-week-list">
+          {cells.map((cell) => (
+            <DayList
+              key={cell.iso}
+              iso={cell.iso}
+              assignments={day(cell.iso).assignments}
+              events={day(cell.iso).events}
+              classById={classById}
+              onSelectAssignment={onSelectAssignment}
+              onSelectEvent={onSelectEvent}
+              onAddOnDate={onAddOnDate}
+              isDone={isDone}
+              inWeek
+            />
+          ))}
+        </div>
+      ) : isPhone ? (
         <>
           <div className="calendar-grid is-compact">
             {WEEKDAY_NAMES.map((w) => (
@@ -168,23 +307,26 @@ export default function Calendar({
                 ...as.map((a) => ({
                   key: a.id,
                   color: subjectPastel(classById(a.class_id)?.subject).text,
+                  className: assignmentState(a, cell.isPast, isDone).className,
                 })),
                 // Events are neutral here too, matching their grey bars on desktop.
-                ...es.map((e) => ({ key: e.id, color: 'var(--cal-ink)' })),
+                ...es.map((e) => ({ key: e.id, color: 'var(--cal-ink)', className: '' })),
               ].slice(0, MAX_DOTS);
               const selected = cell.iso === selectedDay;
+              // A 5px dot can't carry "overdue", so the day's numeral does.
+              const hasOverdue = as.some((a) => assignmentState(a, cell.isPast, isDone).overdue);
               return (
                 <button
                   key={cell.iso}
-                  className={cellClass(cell) + (selected ? ' is-selected' : '')}
+                  className={cellClass(cell) + (selected ? ' is-selected' : '') + (hasOverdue ? ' has-overdue' : '')}
                   aria-pressed={selected}
-                  aria-label={`${longDate(cell.iso)}, ${count === 0 ? 'nothing due' : `${count} item${count === 1 ? '' : 's'}`}`}
+                  aria-label={`${longDate(cell.iso)}, ${count === 0 ? 'nothing due' : `${count} item${count === 1 ? '' : 's'}`}${hasOverdue ? ', overdue work' : ''}`}
                   onClick={() => setSelectedDay(cell.iso)}
                 >
                   <span className="calendar-date">{cell.date.getDate()}</span>
                   <span className="calendar-dots" aria-hidden="true">
                     {dots.map((d) => (
-                      <span key={d.key} className="calendar-dot" style={{ background: d.color }} />
+                      <span key={d.key} className={'calendar-dot' + d.className} style={{ background: d.color }} />
                     ))}
                   </span>
                 </button>
@@ -200,17 +342,19 @@ export default function Calendar({
             onSelectAssignment={onSelectAssignment}
             onSelectEvent={onSelectEvent}
             onAddOnDate={onAddOnDate}
+            isDone={isDone}
           />
         </>
       ) : (
         <>
-          <div className="calendar-grid">
+          <div className={'calendar-grid' + (view === 'week' ? ' is-week' : '')}>
             {WEEKDAY_NAMES.map((w) => (
               <div className="calendar-weekday" key={w}>{w}</div>
             ))}
             {cells.map((cell) => {
               const { assignments: dayAssignments, events: dayEvents } = day(cell.iso);
-              const expanded = expandedDay === cell.iso;
+              // A week's columns have the room to list everything: no cap.
+              const expanded = view === 'week' || expandedDay === cell.iso;
               // One shared cap across both kinds. Assignments come first, so homework
               // is never the thing hidden behind "+N more" to make room for an event.
               const room = expanded ? Infinity : MAX_ITEMS;
@@ -240,13 +384,15 @@ export default function Calendar({
                   <div className="calendar-items">
                     {shownAssignments.map((a) => {
                       const cls = classById(a.class_id);
+                      const state = assignmentState(a, cell.isPast, isDone);
                       return (
                         <button
                           key={a.id}
-                          // Assignments are filled pastel bars; personal events are outlined.
-                          className="calendar-item is-assignment"
+                          // Assignments are filled pastel bars; personal events are grey.
+                          className={'calendar-item is-assignment' + state.className}
                           style={pastelVars(cls?.subject)}
-                          title={`Assignment · ${a.title}${cls ? ' · ' + cls.name : ''}`}
+                          // Overdue is said in words too, not only by the red edge.
+                          title={`${state.overdue ? 'Overdue' : state.done ? 'Done' : 'Assignment'} · ${a.title}${cls ? ' · ' + cls.name : ''}`}
                           onClick={() => onSelectAssignment?.(a)}
                         >
                           <span className="calendar-item-label">{a.title}</span>
@@ -276,7 +422,7 @@ export default function Calendar({
                         +{hidden} more
                       </button>
                     )}
-                    {expanded && (
+                    {expanded && view === 'month' && (
                       <button
                         className="calendar-more"
                         aria-label={`Collapse ${longDate(cell.iso)}`}
@@ -310,6 +456,8 @@ function DayList({
   onSelectAssignment,
   onSelectEvent,
   onAddOnDate,
+  isDone,
+  inWeek = false,
 }: {
   iso: string;
   assignments: Assignment[];
@@ -318,12 +466,23 @@ function DayList({
   onSelectAssignment?: (a: Assignment) => void;
   onSelectEvent?: (e: CalendarEvent) => void;
   onAddOnDate?: (iso: string) => void;
+  isDone?: (assignmentId: string) => boolean;
+  /** One of seven in the phone's week list, rather than the day under the grid. */
+  inWeek?: boolean;
 }) {
+  const isPast = iso < todayISO();
+  const isToday = iso === todayISO();
   const empty = assignments.length === 0 && events.length === 0;
   return (
-    <section className="calendar-day" aria-live="polite">
+    <section
+      className={'calendar-day' + (inWeek ? ' in-week' : '') + (inWeek && isPast ? ' is-past' : '') + (isToday ? ' is-today' : '')}
+      aria-live={inWeek ? undefined : 'polite'}
+    >
       <div className="calendar-day-head">
-        <h3>{longDate(iso)}</h3>
+        <h3>
+          {longDate(iso)}
+          {inWeek && isToday && <span className="calendar-day-today">Today</span>}
+        </h3>
         {onAddOnDate && (
           <button
             className="btn ghost small"
@@ -341,16 +500,21 @@ function DayList({
         <div className="calendar-day-list">
           {assignments.map((a) => {
             const cls = classById(a.class_id);
+            const state = assignmentState(a, isPast, isDone);
             return (
               <button
                 key={a.id}
-                className="calendar-item is-assignment is-row"
+                className={'calendar-item is-assignment is-row' + state.className}
                 style={pastelVars(cls?.subject)}
                 onClick={() => onSelectAssignment?.(a)}
               >
                 <span className="calendar-item-text">
                   <span className="calendar-item-label">{a.title}</span>
-                  {cls && <span className="calendar-item-sub">{cls.name}</span>}
+                  <span className="calendar-item-sub">
+                    {[cls?.name, state.overdue && 'Overdue', state.done && 'Done']
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
                 </span>
               </button>
             );

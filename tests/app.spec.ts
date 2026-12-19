@@ -1,5 +1,45 @@
 import { test, expect } from '@playwright/test';
-import { USERS, signInAs, navTo } from './helpers';
+import { USERS, signInAs, navTo, switchedOff, isoDate } from './helpers';
+import { FEATURES } from '../src/lib/features';
+
+/**
+ * Phase 2: the app is the calendar plus the page where you pick classes. These
+ * only make sense with the rest switched off.
+ */
+test.describe('one app', () => {
+  test.skip(FEATURES.full, 'Only applies while FEATURES.full is false');
+
+  test('opening the app lands on the calendar', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/calendar$/);
+    await expect(page.locator('.calendar-grid')).toBeVisible();
+  });
+
+  test('the nav is Calendar and Classes, nothing else', async ({ page }) => {
+    await page.goto('/calendar');
+    await expect(page.locator('.rail-item')).toHaveText([/Calendar/, /Classes/]);
+    await page.click('.rail-item:has-text("Classes")');
+    await expect(page.locator('h1')).toHaveText('Classes');
+  });
+
+  test('no link leads into a switched-off feature', async ({ page }) => {
+    await page.goto('/courses');
+    await expect(page.locator('a[href="/courses/import"]')).toHaveCount(0);
+
+    await page.goto('/courses/c-alg2/home');
+    const tabs = page.locator('.course-nav a');
+    await expect(tabs.first()).toBeVisible();
+    await expect(page.locator('.course-nav a:has-text("Discussions"), .course-nav a:has-text("Quizzes")')).toHaveCount(0);
+    await expect(page.locator('.course-content a[href*="discussions"]')).toHaveCount(0);
+  });
+
+  test('switched-off pages still exist behind the flag', async ({ page }) => {
+    // Routes stay registered: nothing was deleted, only hidden.
+    await page.goto('/discussions');
+    await expect(page.locator('.notfound')).toHaveCount(0);
+    await expect(page.locator('h1')).toContainText('Discussions');
+  });
+});
 
 test.describe('calendar', () => {
   test('assignments and personal events are distinguishable without color', async ({ page }) => {
@@ -17,15 +57,92 @@ test.describe('calendar', () => {
     await expect(event).toHaveCSS('border-top-width', '0px');
   });
 
+  test('the month is the page heading, with Today and arrows beside it', async ({ page }) => {
+    await page.goto('/calendar');
+    // No "Calendar" title above it: the calendar is the app.
+    await expect(page.locator('h1')).toHaveCount(1);
+    await expect(page.locator('h1')).toHaveText(/^[A-Z][a-z]+ \d{4}$/);
+    const nav = page.locator('.calendar-head .calendar-nav');
+    await expect(nav.locator('button:has-text("Today")')).toBeVisible();
+    await expect(nav.locator('button[aria-label="Previous month"]')).toBeVisible();
+    await expect(nav.locator('button[aria-label="Next month"]')).toBeVisible();
+  });
+
+  test('week view: seven columns, steps by week, and is remembered', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const month = await page.locator('h1').textContent();
+    // A segmented control left of Today, not two loose buttons.
+    const views = page.locator('.calendar-head .calendar-view[role="group"]');
+    await views.locator('button:has-text("Week")').click();
+    await expect(views.locator('button:has-text("Week")')).toHaveAttribute('aria-pressed', 'true');
+
+    await expect(page.locator('.calendar-grid.is-week .calendar-cell')).toHaveCount(7);
+    await expect(page.locator('.calendar-cell.today')).toHaveCount(1);
+    // Room to list everything, so nothing hides behind "+N more".
+    await expect(page.locator('.calendar-more')).toHaveCount(0);
+    const week = await page.locator('h1').textContent();
+    expect(week).toMatch(/^[A-Z][a-z]{2} \d+ – /);
+
+    // The arrows step a week, and Today comes back to this one.
+    await page.click('button[aria-label="Next week"]');
+    await expect(page.locator('h1')).not.toHaveText(week!);
+    await expect(page.locator('.calendar-cell.today')).toHaveCount(0);
+    await page.click('.calendar-nav button:has-text("Today")');
+    await expect(page.locator('h1')).toHaveText(week!);
+
+    // Past-day dimming works the same as in month view.
+    const past = page.locator('.calendar-cell.is-past');
+    if (await past.count()) {
+      await expect(past.first().locator('.calendar-cell-head')).toHaveCSS('opacity', '0.55');
+    }
+
+    // The choice survives a reload, and Month brings the month back.
+    await page.reload();
+    await expect(page.locator('.calendar-grid.is-week .calendar-cell')).toHaveCount(7);
+    await views.locator('button:has-text("Month")').click();
+    await expect(page.locator('.calendar-cell')).toHaveCount(42);
+    await expect(page.locator('h1')).toHaveText(month!);
+  });
+
   test('past days are dimmed and today is not', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);
-    // The whole cell's contents fade, pills included: the date and the list.
+    // The date fades on every past day; so do its items, except overdue work.
     const pastCell = page.locator('.calendar-cell.is-past').first();
     await expect(pastCell.locator('.calendar-cell-head')).toHaveCSS('opacity', '0.55');
-    await expect(pastCell.locator('.calendar-items')).toHaveCSS('opacity', '0.55');
     await expect(page.locator('.calendar-cell.today')).not.toHaveClass(/is-past/);
-    await expect(page.locator('.calendar-cell.today .calendar-items')).toHaveCSS('opacity', '1');
+    await expect(page.locator('.calendar-cell.today .calendar-cell-head')).toHaveCSS('opacity', '1');
+  });
+
+  test('overdue work that is not done stays bright; done work fades', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+
+    // Past due and unticked: the most urgent thing on the calendar, so it must
+    // not be the faintest. One quiet signal: a red left edge.
+    const overdue = page.locator('.calendar-cell.is-past .calendar-item.is-overdue').first();
+    await expect(overdue).toHaveCSS('opacity', '1');
+    await expect(overdue).toHaveCSS('border-left-color', 'rgb(192, 57, 47)'); // #C0392F
+    await expect(overdue).toHaveAttribute('title', /^Overdue · /);
+
+    // Tick it off and it stops being news: it fades like the rest of the past.
+    const title = (await overdue.locator('.calendar-item-label').textContent())!;
+    await overdue.click();
+    await page.locator('.section:has-text("Selected assignment") .done-check input').check();
+    const done = page.locator('.calendar-item.is-assignment', { hasText: title });
+    await expect(done).toHaveClass(/is-done/);
+    await expect(done).not.toHaveClass(/is-overdue/);
+    await expect(done).toHaveCSS('opacity', '0.55');
+    await expect(done.locator('.calendar-item-label')).toHaveCSS('text-decoration-line', 'line-through');
+  });
+
+  test('a teacher never sees anything as overdue', async ({ page }) => {
+    // Only students tick work off, so "not done" means nothing for a teacher.
+    await page.goto('/calendar');
+    await signInAs(page, USERS.anderson);
+    await expect(page.locator('.calendar-item.is-assignment').first()).toBeVisible();
+    await expect(page.locator('.calendar-item.is-overdue')).toHaveCount(0);
   });
 
   test('filtering by course narrows what is shown', async ({ page }) => {
@@ -39,7 +156,8 @@ test.describe('calendar', () => {
   test('a student can add and then remove their own event', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);
-    await page.click('button:has-text("Add event")');
+    // The four-field form is behind "More options" on the one-line box.
+    await page.click('.quick-add button:has-text("More options")');
     await page.fill('.card .field input', 'Robotics club');
     await page.click('button:has-text("Add to calendar")');
     await expect(page.locator('.calendar-grid')).toContainText('Robotics club');
@@ -47,6 +165,145 @@ test.describe('calendar', () => {
     await page.click('.calendar-item:has-text("Robotics club")');
     await page.click('.section:has-text("Selected event") .btn.danger');
     await expect(page.locator('.calendar-grid')).not.toContainText('Robotics club');
+  });
+
+  test('one line is parsed into title, date and course, shown before it is added', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const box = page.locator('.quick-add');
+    await box.locator('input[aria-label="Add to your calendar"]').fill('Math §4.3 due tomorrow');
+
+    // The parse is on screen, as controls, and nothing has been added yet.
+    await expect(box.locator('input[aria-label="Date"]')).toHaveValue(isoDate(1));
+    await expect(box.locator('select[aria-label="Course"]')).toHaveValue('c-alg2'); // Mina's maths class
+    await expect(box.locator('.quick-add-title')).toHaveText('“§4.3”');
+    await expect(page.locator('.calendar-grid')).not.toContainText('§4.3 · Algebra II');
+
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.calendar-item.is-event', { hasText: '§4.3 · Algebra II' })).toBeVisible();
+    await expect(box.locator('input[aria-label="Add to your calendar"]')).toHaveValue('');
+  });
+
+  test('one line without a date says it fell back to today, and can be corrected', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const box = page.locator('.quick-add');
+    await box.locator('input[aria-label="Add to your calendar"]').fill('Chemistry flashcards');
+    await expect(box.locator('input[aria-label="Date"]')).toHaveValue(isoDate(0));
+    await expect(box).toContainText('no date found, so today');
+    // Not one of Mina's classes, so no course is guessed.
+    await expect(box.locator('select[aria-label="Course"]')).toHaveValue('');
+
+    // Correcting the date clears the warning; picking a course is kept.
+    await box.locator('input[aria-label="Date"]').fill(isoDate(2));
+    await expect(box).not.toContainText('no date found');
+    await box.locator('select[aria-label="Course"]').selectOption('c-bio');
+    await box.locator('button:has-text("Add")').first().click();
+    await expect(page.locator('.calendar-item.is-event', { hasText: 'Chemistry flashcards · Biology' })).toBeVisible();
+  });
+
+  test('"More options" opens the full form with what was typed', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    await page.fill('.quick-add input[aria-label="Add to your calendar"]', 'Bio lab report tomorrow');
+    await page.click('.quick-add button:has-text("More options")');
+    await expect(page.locator('input[aria-label="What is it?"]')).toHaveValue('lab report · Biology');
+    await expect(page.locator('.card input[aria-label="Date"]')).toHaveValue(isoDate(1));
+  });
+
+  test('a repeat writes one dated item per week, says how many first, and deletes one at a time', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    await page.click('.quick-add button:has-text("More options")');
+    await page.fill('input[aria-label="What is it?"]', 'Piano lesson');
+    await expect(page.locator('.card input[aria-label="Date"]')).toHaveValue(isoDate(0));
+
+    await page.selectOption('select[aria-label="Repeat"]', 'fortnightly');
+    await page.fill('input[aria-label="Until"]', isoDate(27));
+    await expect(page.locator('.repeat-summary')).toContainText('Creates 2 items');
+    await page.selectOption('select[aria-label="Repeat"]', 'weekly');
+    await expect(page.locator('.repeat-summary')).toContainText('Creates 4 items');
+    await page.click('button:has-text("Add 4 to calendar")');
+
+    // One real item in each of the next four weeks, and none after.
+    await page.click('.calendar-view button:has-text("Week")');
+    const lesson = page.locator('.calendar-item', { hasText: 'Piano lesson' });
+    for (let week = 0; week < 4; week++) {
+      await expect(lesson).toHaveCount(1);
+      await page.click('button[aria-label="Next week"]');
+    }
+    await expect(lesson).toHaveCount(0);
+
+    // Deleting this week's leaves next week's.
+    await page.click('.calendar-nav button:has-text("Today")');
+    await lesson.click();
+    await page.click('.section:has-text("Selected event") .btn.danger');
+    await expect(lesson).toHaveCount(0);
+    await page.click('button[aria-label="Next week"]');
+    await expect(lesson).toHaveCount(1);
+  });
+
+  test('the night-before reminder is off by default and asks only when switched on', async ({ page }) => {
+    // A stand-in for the browser's Notification, recording what was asked and shown.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __asked: number; __shown: string[] };
+      w.__asked = 0;
+      w.__shown = [];
+      class FakeNotification {
+        static permission = 'default';
+        static async requestPermission() {
+          w.__asked++;
+          FakeNotification.permission = 'granted';
+          return 'granted';
+        }
+        constructor(title: string, opts?: { body?: string }) {
+          w.__shown.push(`${title}: ${opts?.body ?? ''}`);
+        }
+      }
+      (window as unknown as { Notification: unknown }).Notification = FakeNotification;
+    });
+    // The evening, so tomorrow's work is due "the night before".
+    const evening = new Date();
+    evening.setHours(19, 0, 0, 0);
+    await page.clock.setFixedTime(evening);
+
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const toggle = page.getByRole('switch', { name: 'Remind me the night before' });
+    await expect(toggle).not.toBeChecked();
+    await expect(page.locator('.night-before')).toContainText('Not an email or a phone push');
+    expect(await page.evaluate(() => (window as unknown as { __asked: number }).__asked)).toBe(0);
+
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    expect(await page.evaluate(() => (window as unknown as { __asked: number }).__asked)).toBe(1);
+    // Mina's only work due tomorrow is ticked off, so there's nothing to say.
+    const shown = () => page.evaluate(() => (window as unknown as { __shown: string[] }).__shown);
+    expect(await shown()).toEqual([]);
+
+    // Untick it and it becomes news.
+    await page.click('.calendar-item:has-text("Cell organelles reading")');
+    await page.locator('.section:has-text("Selected assignment") .done-check input').uncheck();
+    await expect.poll(shown).toEqual(['Due tomorrow: Cell organelles reading']);
+  });
+
+  test('if notifications are refused, the reminder switch goes back off and says so', async ({ page }) => {
+    await page.addInitScript(() => {
+      class Refused {
+        static permission = 'default';
+        static async requestPermission() {
+          Refused.permission = 'denied';
+          return 'denied';
+        }
+      }
+      (window as unknown as { Notification: unknown }).Notification = Refused;
+    });
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const toggle = page.getByRole('switch', { name: 'Remind me the night before' });
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(page.locator('.night-before-problem')).toContainText('blocked');
   });
 
   test('a counseling meeting shows who scheduled it and cannot be deleted by the student', async ({ page }) => {
@@ -100,6 +357,8 @@ test.describe('assignments', () => {
 });
 
 test.describe('practice quizzes', () => {
+  switchedOff();
+
   test('a blank middle choice does not shift the correct answer', async ({ page }) => {
     await page.goto('/courses/c-alg2/quizzes');
     await signInAs(page, USERS.mina);
@@ -141,6 +400,8 @@ test.describe('practice quizzes', () => {
 });
 
 test.describe('discussions', () => {
+  switchedOff();
+
   test('keyword search and date sort filter the list', async ({ page }) => {
     await page.goto('/discussions');
     await signInAs(page, USERS.mina);
@@ -176,6 +437,8 @@ test.describe('discussions', () => {
 });
 
 test.describe('counselor', () => {
+  switchedOff();
+
   test('scheduling puts the meeting on that student\'s calendar', async ({ page }) => {
     await page.goto('/counselor');
     await signInAs(page, USERS.rivera);
@@ -218,17 +481,22 @@ test.describe('resilience', () => {
   });
 
   test('a render crash shows a recoverable message, not a blank page', async ({ page }) => {
-    await page.goto('/dashboard');
-    await page.locator('.rail-item').first().waitFor();
+    // Open the class list once so its lazy chunk is already loaded, then go
+    // back to the calendar. Both are in the nav with or without FEATURES.full
+    // (the class list is labelled Courses or Classes), so it goes by address.
+    await page.goto('/courses');
+    await page.locator('.data-table, .empty').first().waitFor();
+    await page.click('.rail-item:has-text("Calendar")');
+    await page.locator('.calendar-grid').waitFor();
 
     // Break a method every list render depends on, then force a re-render. The
-    // target route (To Do) is bundled eagerly, so the crash happens during
-    // render rather than while a lazy chunk is still loading.
+    // target route is already loaded, so the crash happens during render
+    // rather than while a lazy chunk is still loading.
     await page.evaluate(() => {
       const proto = Array.prototype as unknown as { map: unknown };
       proto.map = () => { throw new Error('simulated render crash'); };
     });
-    await page.click('.rail-item:has-text("To Do")').catch(() => {});
+    await page.click('.rail-item[href="/courses"]').catch(() => {});
 
     await expect(page.locator('body')).toContainText('Something went wrong');
     await expect(page.locator('button:has-text("Reload")')).toBeVisible();
@@ -236,6 +504,8 @@ test.describe('resilience', () => {
 });
 
 test.describe('personal done checklist', () => {
+  switchedOff();
+
   test('ticking an assignment marks it done and removes it from Coming up', async ({ page }) => {
     await page.goto('/homework');
     await signInAs(page, USERS.mina);
@@ -289,6 +559,8 @@ test.describe('personal done checklist', () => {
 });
 
 test.describe('due-soon reminders', () => {
+  switchedOff();
+
   test('the dashboard leads with what is about to be late', async ({ page }) => {
     await page.goto('/dashboard');
     await signInAs(page, USERS.mina);
@@ -427,6 +699,8 @@ test.describe('bulk assignment entry', () => {
 });
 
 test.describe('counselor meeting requests', () => {
+  switchedOff();
+
   test('a student asks and the counselor books it onto their calendar', async ({ page }) => {
     await page.goto('/dashboard');
     await signInAs(page, USERS.mina);
@@ -481,6 +755,8 @@ test.describe('counselor meeting requests', () => {
 });
 
 test.describe('parent accounts', () => {
+  switchedOff();
+
   test('a guardian sees their student\'s upcoming work and meetings', async ({ page }) => {
     await page.goto('/dashboard');
     await signInAs(page, USERS.kim);
@@ -581,6 +857,8 @@ test.describe('course files', () => {
 });
 
 test.describe('class question bank', () => {
+  switchedOff();
+
   test('practices every card the class made, shuffled and de-duplicated', async ({ page }) => {
     await page.goto('/courses/c-alg2/quizzes');
     await signInAs(page, USERS.mina);
@@ -646,6 +924,8 @@ test.describe('class question bank', () => {
 });
 
 test.describe('counselor availability', () => {
+  switchedOff();
+
   test('a student books a posted time and it lands on their calendar', async ({ page }) => {
     await page.goto('/dashboard');
     await signInAs(page, USERS.mina);
@@ -713,6 +993,8 @@ test.describe('counselor availability', () => {
 });
 
 test.describe('weekly digest', () => {
+  switchedOff();
+
   test('previews the week ahead the way the email will read it', async ({ page }) => {
     await page.goto('/dashboard');
     await signInAs(page, USERS.mina);
@@ -810,6 +1092,7 @@ test.describe('subject colour', () => {
 
 test.describe('empty states', () => {
   test('a tab with nothing in it says what belongs there', async ({ page }) => {
+    switchedOff();
     // Spanish III has no quizzes, which is the ordinary "nobody has made one
     // yet" case rather than an error.
     await page.goto('/courses/c-span/quizzes');
@@ -846,6 +1129,7 @@ test.describe('broken links', () => {
   });
 
   test('a real page belonging to another role redirects without comment', async ({ page }) => {
+    switchedOff();
     await page.goto('/dashboard');
     await signInAs(page, USERS.kim);
 

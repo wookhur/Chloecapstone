@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { USERS, signInAs, switchedOff } from './helpers';
 
 const PAGES = [
   '/dashboard',
@@ -69,13 +70,66 @@ test.describe('phone layout', () => {
 
   test('the calendar opens with its first week on screen', async ({ page }) => {
     await page.goto('/calendar');
+    // The calendar is a lazy chunk: wait for it before measuring.
+    await page.locator('.calendar-cell').first().waitFor();
     // Everything above the grid was trimmed for this: a calendar that opens
     // without showing a calendar. The first week must end above the tab bar.
     const firstRowBottom = await page.$eval('.calendar-cell', (e) => e.getBoundingClientRect().bottom);
     const tabBarTop = await page.$eval('.global-rail', (e) => e.getBoundingClientRect().top);
     expect(firstRowBottom).toBeLessThan(tabBarTop);
-    // Course chips stay on one row and scroll sideways rather than wrapping.
+    // Course chips stay on one row and scroll sideways rather than wrapping,
+    // with the row to themselves, running out to the screen's right edge.
     expect(await page.$eval('.cal-legend', (e) => getComputedStyle(e).flexWrap)).toBe('nowrap');
+    const chips = await page.$eval('.cal-legend', (e) => ({
+      scrolls: e.scrollWidth > e.clientWidth,
+      right: Math.round(e.getBoundingClientRect().right),
+    }));
+    expect(chips.scrolls).toBe(true);
+    expect(chips.right).toBe(375);
+  });
+
+  test('a day with overdue work shows its date number in red', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    // Overdue and not done: red numeral at weight 500, and not faded with the
+    // rest of the past, since a 5px dot can't say "overdue" on its own.
+    const overdueDay = page.locator('.calendar-cell.has-overdue:not(.today)').first();
+    await expect(overdueDay).toHaveAttribute('aria-label', /overdue work/);
+    const date = overdueDay.locator('.calendar-date');
+    await expect(date).toHaveCSS('color', 'rgb(192, 57, 47)'); // #C0392F
+    await expect(date).toHaveCSS('font-weight', '500');
+    await expect(date).toHaveCSS('opacity', '1');
+    // An ordinary past day keeps its faded grey numeral.
+    const plainPast = page.locator('.calendar-cell.is-past:not(.has-overdue)').first();
+    await expect(plainPast.locator('.calendar-date')).not.toHaveCSS('color', 'rgb(192, 57, 47)');
+    // Teachers don't tick work off, so nothing is ever overdue for them.
+    await signInAs(page, USERS.anderson);
+    await expect(page.locator('.calendar-cell.has-overdue')).toHaveCount(0);
+  });
+
+  test('no action buttons above the grid; adding goes through the day list', async ({ page }) => {
+    await page.goto('/calendar');
+    await page.locator('.calendar-cell').first().waitFor();
+    // The black "+ Add event" and Export are gone from above the grid...
+    await expect(page.locator('.calendar-actions')).toBeHidden();
+    // ...Export is an icon on the month row, after the arrows...
+    await expect(page.locator('.calendar-nav button[aria-label="Export (.ics)"]')).toBeVisible();
+    // ...and the day list's + Add opens the one-line box, which can be closed
+    // again; its "More options" leads on to the full form.
+    const quick = page.locator('.quick-add');
+    await expect(quick).toBeHidden();
+    await page.click('.calendar-day button[aria-label^="Add an event"]');
+    await expect(quick).toBeVisible();
+    await expect(quick.locator('input[aria-label="Add to your calendar"]')).toBeFocused();
+    await quick.locator('button:has-text("Cancel")').click();
+    await expect(quick).toBeHidden();
+
+    await page.click('.calendar-day button[aria-label^="Add an event"]');
+    await quick.locator('button:has-text("More options")').click();
+    const form = page.locator('.card:has(button:has-text("Add to calendar"))');
+    await expect(form).toBeVisible();
+    await form.locator('button:has-text("Cancel")').click();
+    await expect(form).toHaveCount(0);
   });
 
   test('the nav rail becomes a bottom bar and content clears it', async ({ page }) => {
@@ -86,9 +140,58 @@ test.describe('phone layout', () => {
   });
 
   test('the To-Do panel comes before course cards', async ({ page }) => {
+    switchedOff();
     await page.goto('/dashboard');
     expect(await page.$eval('.dashboard-layout', (e) => getComputedStyle(e).flexDirection))
       .toBe('column-reverse');
+  });
+});
+
+test.describe('phone week view', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('is a list of seven days, not seven narrow columns', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    // The month row is full on a phone, so the switch leads the chip row.
+    const views = page.locator('.calendar-toolbar .calendar-view');
+    await views.locator('button:has-text("Week")').click();
+
+    await expect(page.locator('.calendar-grid')).toHaveCount(0);
+    await expect(page.locator('.calendar-week-list .calendar-day')).toHaveCount(7);
+    await expect(page.locator('.calendar-day.is-today .calendar-day-today')).toHaveText('Today');
+    // Rows are the same full-width rows as the day list under the month grid.
+    const row = page.locator('.calendar-week-list .calendar-item.is-row').first();
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const b of await views.locator('button').all()) {
+      expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+    await page.reload();
+    await expect(page.locator('.calendar-week-list .calendar-day')).toHaveCount(7);
+  });
+});
+
+test.describe('phone calendar at 390x844', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('two of the day list\'s rows show without scrolling, banner and all', async ({ page }) => {
+    // The demo banner is the worst case (production has none), so judge with it.
+    await page.goto('/calendar?demo');
+    await expect(page.locator('.banner.demo')).toBeVisible();
+    // Today has two items in the sample data.
+    const rows = page.locator('.calendar-day-list .calendar-item');
+    await expect(rows).toHaveCount(2);
+    const tabBarTop = await page.$eval('.global-rail', (e) => e.getBoundingClientRect().top);
+    for (const i of [0, 1]) {
+      const box = (await rows.nth(i).boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(tabBarTop);
+    }
+    // Paid for by the grid, not by tap targets or a missing week.
+    await expect(page.locator('.calendar-grid .calendar-cell')).toHaveCount(42);
+    expect((await page.locator('.calendar-cell').first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await rows.first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
   });
 });
 
@@ -208,10 +311,14 @@ test.describe('visual consistency', () => {
   }
 
   test('icons are drawn, not typed', async ({ page }) => {
-    await page.goto('/dashboard');
+    await page.goto('/calendar');
     // The nav is the most visible place an emoji would land, so assert
-    // positively that each item carries a real SVG.
-    const glyphs = page.locator('.rail-item .rail-glyph svg');
-    expect(await glyphs.count()).toBeGreaterThanOrEqual(5);
+    // positively that each item carries a real SVG. (How many items there are
+    // depends on FEATURES.full, so count them rather than assume.)
+    const items = page.locator('.rail-item');
+    await items.first().waitFor();
+    const count = await items.count();
+    expect(count).toBeGreaterThanOrEqual(2);
+    await expect(page.locator('.rail-item .rail-glyph svg')).toHaveCount(count);
   });
 });

@@ -151,3 +151,45 @@ export function weeklyDates(startISO: string, endISO: string, weekday: number): 
   }
   return dates;
 }
+
+/** The Sunday that starts the week containing `iso`, as YYYY-MM-DD. */
+export function startOfWeek(iso: string): string {
+  const d = parseISO(iso);
+  d.setDate(d.getDate() - d.getDay());
+  return toISODate(d);
+}
+
+/** `iso` moved by a whole number of days, as YYYY-MM-DD. */
+export function addDays(iso: string, days: number): string {
+  const d = parseISO(iso);
+  d.setDate(d.getDate() + days);
+  return toISODate(d);
+}
+
+/** The seven days of the week that starts on `startISO`, as calendar cells. */
+export function weekCells(startISO: string): CalendarCell[] {
+  const todayISO = today();
+  return Array.from({ length: 7 }, (_, i) => {
+    const iso = addDays(startISO, i);
+    return { date: parseISO(iso), iso, inMonth: true, isToday: iso === todayISO, isPast: iso < todayISO };
+  });
+}
+
+export type Repeat = 'none' | 'weekly' | 'fortnightly';
+
+/**
+ * The dates a repeating item lands on: `startISO`'s weekday, every week or
+ * every other week, up to `endISO`. Built on weeklyDates(), so the same
+ * 60-date cap applies. `capped` says the range asked for more than that.
+ */
+export function repeatDates(
+  startISO: string,
+  endISO: string,
+  repeat: Repeat,
+): { dates: string[]; capped: boolean } {
+  if (repeat === 'none' || !endISO) return { dates: [startISO], capped: false };
+  const weekly = weeklyDates(startISO, endISO, parseISO(startISO).getDay());
+  const capped = weekly.length === 60 && addDays(weekly[59], 7) <= endISO;
+  const dates = repeat === 'weekly' ? weekly : weekly.filter((_, i) => i % 2 === 0);
+  return { dates, capped };
+}

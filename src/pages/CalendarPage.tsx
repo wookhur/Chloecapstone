@@ -1,27 +1,43 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import Calendar from '../components/Calendar';
 import AssignmentCard from '../components/AssignmentCard';
 import * as repo from '../lib/repository';
-import { today } from '../lib/dates';
+import { MONTH_NAMES, parseISO, repeatDates, today, type Repeat } from '../lib/dates';
 import { accent, subjectColor } from '../lib/subjectColor';
 import { displayName } from '../lib/names';
 import { buildICS, downloadICS } from '../lib/ical';
+import { parseQuickAdd, quickTitle } from '../lib/quickAdd';
+import {
+  NIGHT_BEFORE_HOUR,
+  disableNotifications,
+  enableNotifications,
+  notificationsEnabled,
+  notifyNightBefore,
+} from '../lib/reminders';
 import {
   CALENDAR_CATEGORIES,
   type Assignment,
   type CalendarEvent,
   type CalendarEventCategory,
+  type ClassInfo,
 } from '../lib/types';
 import Icon, { type IconName } from '../components/Icon';
 
 export default function CalendarPage() {
-  const { currentUser, assignments, calendarEvents, classById, myClassIds, refresh } = useApp();
+  const { currentUser, assignments, calendarEvents, classById, myClassIds, refresh, isDone } = useApp();
   const [selected, setSelected] = useState<Assignment | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formDate, setFormDate] = useState(today());
+  const [formTitle, setFormTitle] = useState('');
+  /** The date the one-line box falls back to: today, or the day it was opened for. */
+  const [quickDate, setQuickDate] = useState(today());
+  /** Phones show the box only once + Add opens it; desktops always show it. */
+  const [quickOpen, setQuickOpen] = useState(false);
+  /** Bumped to move focus into the box when a day's + is pressed. */
+  const [quickFocus, setQuickFocus] = useState(0);
   const [rawCourseFilter, setCourseFilter] = useState<string>('all');
   // Don't keep filtering by a course the current user isn't in.
   const courseFilter = myClassIds.includes(rawCourseFilter) ? rawCourseFilter : 'all';
@@ -58,102 +74,128 @@ export default function CalendarPage() {
     );
   };
 
-  const openAddForm = (iso: string) => {
-    setFormDate(iso);
-    setShowForm(true);
+  // A day's + (or a phone's + Add) opens the one-line box for that day.
+  const openQuickAdd = (iso: string) => {
+    setQuickDate(iso);
+    setQuickOpen(true);
+    setQuickFocus((n) => n + 1);
+    setShowForm(false);
     setSelected(null);
     setSelectedEvent(null);
   };
 
-  return (
-    <div className="calendar-page">
-      <div className="page-head">
-        <div className="row-between">
-          <div>
-            <h1>Calendar</h1>
-            <p>Your course assignments plus anything you add yourself.</p>
-          </div>
-          <div className="inline gap-1">
-            {/* On a phone the label is hidden and this becomes a quiet icon
-                button; aria-label keeps its name the same either way. */}
+  // "More options": the four-field form, carrying over what was typed.
+  const openForm = (title: string, date: string) => {
+    setFormTitle(title);
+    setFormDate(date);
+    setShowForm(true);
+    setQuickOpen(false);
+  };
+
+  // Everything the page puts above the grid besides the month row: the course
+  // chips and the two actions on one line, then the add-event form when open.
+  // On a phone the Month / Week switch comes first on that line.
+  const toolbar = (viewSwitch: ReactNode) => (
+    <>
+      <div className="calendar-toolbar">
+        {viewSwitch}
+        {myCourses.length > 0 ? (
+          <div className="cal-legend">
             <button
-              className="btn secondary small calendar-export"
-              onClick={exportCalendar}
-              aria-label="Export (.ics)"
-              title="Export (.ics)"
+              className={`legend-chip ${courseFilter === 'all' ? 'on' : ''}`}
+              onClick={() => setCourseFilter('all')}
             >
-              <Icon name="upload" /> <span className="calendar-export-label">Export (.ics)</span>
+              All my courses
             </button>
-            <button
-              className={`btn small ${showForm ? "secondary" : ""}`}
-              onClick={() => {
-                setFormDate(today());
-                setShowForm((v) => !v);
-              }}
-            >
-              {showForm ? 'Cancel' : '+ Add event'}
-            </button>
+            {myCourses.map((c) => {
+              const color = subjectColor(c.subject);
+              const active = courseFilter === c.id;
+              return (
+                <button
+                  key={c.id}
+                  className={`legend-chip ${active ? 'on' : ''}`}
+                  style={active
+                    ? { background: color, borderColor: color, color: '#fff' }
+                    : { borderColor: `${color}66`, color }}
+                  onClick={() => setCourseFilter(active ? 'all' : c.id)}
+                >
+                  <span className="legend-dot" style={{ background: active ? '#fff' : color }} />
+                  {c.name}
+                </button>
+              );
+            })}
           </div>
+        ) : (
+          <div className="cal-legend" />
+        )}
+        {/* Desktop only. On a phone these were the loudest thing on screen for
+            the least important job: the day list has its own + Add, which
+            knows the day, and Export moves to the month row. */}
+        <div className="calendar-actions">
+          <button className="btn secondary small" onClick={exportCalendar}>
+            <Icon name="upload" /> Export (.ics)
+          </button>
         </div>
       </div>
+
+      {!showForm && (
+        <QuickAdd
+          ownerId={currentUser.id}
+          classes={myCourses}
+          fallbackDate={quickDate}
+          open={quickOpen}
+          focusKey={quickFocus}
+          onAdded={refresh}
+          onClose={() => {
+            setQuickOpen(false);
+            setQuickDate(today());
+          }}
+          onMoreOptions={openForm}
+        />
+      )}
 
       {showForm && (
         <EventForm
           ownerId={currentUser.id}
+          initialTitle={formTitle}
           initialDate={formDate}
           onDone={async () => {
             setShowForm(false);
             await refresh();
           }}
+          onCancel={() => setShowForm(false)}
         />
       )}
 
-      {myCourses.length > 0 && (
-        <div className="cal-legend">
-          <button
-            className={`legend-chip ${courseFilter === 'all' ? 'on' : ''}`}
-            onClick={() => setCourseFilter('all')}
-          >
-            All my courses
-          </button>
-          {myCourses.map((c) => {
-            const color = subjectColor(c.subject);
-            const active = courseFilter === c.id;
-            return (
-              <button
-                key={c.id}
-                className={`legend-chip ${active ? 'on' : ''}`}
-                style={active
-                  ? { background: color, borderColor: color, color: '#fff' }
-                  : { borderColor: `${color}66`, color }}
-                onClick={() => setCourseFilter(active ? 'all' : c.id)}
-              >
-                <span className="legend-dot" style={{ background: active ? '#fff' : color }} />
-                {c.name}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {myClassIds.length === 0 && myEvents.length === 0 ? (
-        <div className="empty">
-          Nothing on your calendar yet. Add an event above
+      {/* The calendar still shows when it's empty: opening the app should
+          always show a calendar. This just says how to fill it. */}
+      {myClassIds.length === 0 && myEvents.length === 0 && (
+        <div className="empty calendar-empty">
+          Nothing on your calendar yet. Add an event
           {currentUser.role === 'student' && (
             <>, or <Link to="/courses/browse">pick your classes <Icon name="arrow-right" size="0.9em" /></Link></>
           )}
           .
         </div>
-      ) : (
-        <Calendar
-          assignments={mine}
-          events={myEvents}
-          classById={classById}
-          onSelectAssignment={(a) => { setSelected(a); setSelectedEvent(null); }}
-          onSelectEvent={(e) => { setSelectedEvent(e); setSelected(null); }}
-          onAddOnDate={openAddForm}
-        />
       )}
+    </>
+  );
+
+  // No page title: the calendar is the app, so its month name is the heading.
+  return (
+    <div className="calendar-page">
+      <Calendar
+        assignments={mine}
+        events={myEvents}
+        classById={classById}
+        onSelectAssignment={(a) => { setSelected(a); setSelectedEvent(null); }}
+        onSelectEvent={(e) => { setSelectedEvent(e); setSelected(null); }}
+        onAddOnDate={openQuickAdd}
+        // Only students tick work off, so only they can have anything overdue.
+        isDone={currentUser.role === 'student' ? isDone : undefined}
+        toolbar={toolbar}
+        onExport={exportCalendar}
+      />
 
       {selected && (
         <div className="section mt-5">
@@ -184,6 +226,73 @@ export default function CalendarPage() {
           />
         </div>
       )}
+
+      {/* Below the calendar: it's set once, so it shouldn't cost the fold. */}
+      {currentUser.role === 'student' && <NightBefore />}
+    </div>
+  );
+}
+
+const eveningHour = `${NIGHT_BEFORE_HOUR > 12 ? NIGHT_BEFORE_HOUR - 12 : NIGHT_BEFORE_HOUR} ${NIGHT_BEFORE_HOUR >= 12 ? 'pm' : 'am'}`;
+
+/**
+ * "Remind me the night before". Off until the student turns it on, and the
+ * browser is asked for permission at that moment, not when the page loads. If
+ * the answer is no, the switch goes back off and says why: it never looks on
+ * when it can't fire. It is a browser notification on this device, and the
+ * line under it says so rather than implying email or push.
+ */
+function NightBefore() {
+  const { assignments, myClassIds, isDone } = useApp();
+  const [on, setOn] = useState(notificationsEnabled);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  // Ticked-off work isn't news, so only unfinished work is passed along.
+  const unfinished = useMemo(() => {
+    const mine = new Set(myClassIds);
+    return assignments.filter((a) => mine.has(a.class_id) && !isDone(a.id));
+  }, [assignments, myClassIds, isDone]);
+
+  // Check now, then every few minutes, so a tab left open into the evening
+  // still fires. Each assignment is only ever mentioned once.
+  useEffect(() => {
+    if (!on) return;
+    const check = () => notifyNightBefore(unfinished);
+    check();
+    const timer = window.setInterval(check, 5 * 60_000);
+    return () => window.clearInterval(timer);
+  }, [on, unfinished]);
+
+  const toggle = async () => {
+    setProblem(null);
+    if (on) {
+      disableNotifications();
+      setOn(false);
+      return;
+    }
+    setBusy(true);
+    const result = await enableNotifications();
+    setBusy(false);
+    setOn(result === 'on');
+    if (result === 'denied') {
+      setProblem("Notifications are blocked for this site, so reminders are off. Allow them in your browser's site settings to use this.");
+    } else if (result === 'unsupported') {
+      setProblem("This browser can't show notifications, so reminders are off.");
+    }
+  };
+
+  return (
+    <div className="night-before">
+      <label className="switch-row">
+        <input type="checkbox" role="switch" checked={on} disabled={busy} onChange={toggle} />
+        Remind me the night before
+      </label>
+      {problem && <p className="night-before-problem" role="status">{problem}</p>}
+      <p className="meta">
+        A notification in this browser, from {eveningHour} the evening before, while Homework Hub
+        is open on this device. Not an email or a phone push.
+      </p>
     </div>
   );
 }
@@ -237,31 +346,52 @@ function EventCard({
 
 function EventForm({
   ownerId,
+  initialTitle,
   initialDate,
   onDone,
+  onCancel,
 }: {
   ownerId: string;
+  initialTitle: string;
   initialDate: string;
   onDone: () => Promise<void>;
+  onCancel: () => void;
 }) {
-  const [title, setTitle] = useState('');
+  // On a phone the form opens from the day list's + Add, which is below the
+  // grid while the form is above it, so bring it into view.
+  const formRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      formRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }, []);
+  const [title, setTitle] = useState(initialTitle);
   const [date, setDate] = useState(initialDate);
   const [category, setCategory] = useState<CalendarEventCategory>('event');
   const [note, setNote] = useState('');
+  const [repeat, setRepeat] = useState<Repeat>('none');
+  const [until, setUntil] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // A repeat is written as real dated rows, so say what that means first.
+  const { dates, capped } = repeatDates(date, until, repeat);
+  const repeating = repeat !== 'none';
+  const ready = Boolean(title.trim() && date && (!repeating || (until && dates.length > 0)));
+
   const submit = async () => {
-    if (!title.trim() || !date) return;
+    if (!ready) return;
     setBusy(true);
     try {
-      await repo.createCalendarEvent({
-        owner_id: ownerId,
-        title: title.trim(),
-        date,
-        category,
-        note: note.trim() || null,
-        created_by: ownerId, // personal event — added by the owner
-      });
+      await repo.createCalendarEvents(
+        dates.map((d) => ({
+          owner_id: ownerId,
+          title: title.trim(),
+          date: d,
+          category,
+          note: note.trim() || null,
+          created_by: ownerId, // personal event — added by the owner
+        })),
+      );
       await onDone();
     } finally {
       setBusy(false);
@@ -269,7 +399,7 @@ function EventForm({
   };
 
   return (
-    <div className="card mb-5">
+    <div className="card mb-5" ref={formRef}>
       <div className="inline form-row">
         <div className="field">
           <label>What is it?</label>
@@ -296,14 +426,217 @@ aria-label="What is it?"             value={title}
         <label>Note <span className="hint">(optional)</span></label>
         <input aria-label="Note" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
+      <div className="inline form-row repeat-row">
+        <div className="field w-mid">
+          <label>Repeat</label>
+          <select aria-label="Repeat" value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}>
+            <option value="none">Doesn't repeat</option>
+            <option value="weekly">Every week</option>
+            <option value="fortnightly">Every two weeks</option>
+          </select>
+        </div>
+        {repeating && (
+          <div className="field w-date">
+            <label>Until</label>
+            <input aria-label="Until" type="date" min={date} value={until} onChange={(e) => setUntil(e.target.value)} />
+          </div>
+        )}
+      </div>
+      {repeating && (
+        <p className="repeat-summary" aria-live="polite">
+          {!until
+            ? 'Pick an end date to see what this creates.'
+            : dates.length === 0
+              ? 'The end date is before the first date.'
+              : (dates.length === 1
+                  ? `Creates 1 item, ${shortDate(dates[0])}`
+                  : `Creates ${dates.length} items, ${shortDate(dates[0])} – ${shortDate(dates[dates.length - 1])}`) +
+                (capped ? ' (the most it makes at once; add more later)' : '') +
+                '. Each is its own item, so deleting one leaves the rest.'}
+        </p>
+      )}
       <div className="row-between">
         <span className="muted text-xs">
           Events are personal — only you see them on your calendar.
         </span>
-        <button className="btn small" disabled={!title.trim() || !date || busy} onClick={submit}>
-          {busy ? 'Adding…' : 'Add to calendar'}
-        </button>
+        <div className="inline gap-1">
+          <button className="btn ghost small" onClick={onCancel}>Cancel</button>
+          <button className="btn small" disabled={!ready || busy} onClick={submit}>
+            {busy ? 'Adding…' : repeating && dates.length > 1 ? `Add ${dates.length} to calendar` : 'Add to calendar'}
+          </button>
+        </div>
       </div>
+    </div>
+  );
+}
+
+/** "Jan 9" */
+const shortDate = (iso: string) => {
+  const d = parseISO(iso);
+  return `${MONTH_NAMES[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
+};
+
+const previewDate = (iso: string) =>
+  new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+
+/**
+ * The fast path: one line, "Math §4.3 due Friday". The date comes from
+ * chrono-node and the course from the student's own classes. Nothing is added
+ * until the student has seen the parse underneath, where the date and the
+ * course are controls they can correct. A date is never guessed silently: when
+ * none is found the line says which day it fell back to.
+ */
+function QuickAdd({
+  ownerId,
+  classes,
+  fallbackDate,
+  open,
+  focusKey,
+  onAdded,
+  onClose,
+  onMoreOptions,
+}: {
+  ownerId: string;
+  classes: ClassInfo[];
+  fallbackDate: string;
+  open: boolean;
+  focusKey: number;
+  onAdded: () => Promise<void>;
+  onClose: () => void;
+  onMoreOptions: (title: string, date: string) => void;
+}) {
+  const [text, setText] = useState('');
+  // What the student set by hand wins over the parse until the line is cleared.
+  const [dateOverride, setDateOverride] = useState<string | null>(null);
+  const [courseOverride, setCourseOverride] = useState<string | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (focusKey === 0) return;
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      boxRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    inputRef.current?.focus({ preventScroll: true });
+  }, [focusKey]);
+
+  const parsed = useMemo(
+    () => parseQuickAdd(text, classes, fallbackDate),
+    [text, classes, fallbackDate],
+  );
+  const date = dateOverride ?? parsed.date;
+  const classId = courseOverride === undefined ? parsed.classId : courseOverride;
+  const cls = classes.find((c) => c.id === classId);
+  const title = quickTitle(parsed.title, cls);
+  const typed = text.trim().length > 0;
+
+  const reset = () => {
+    setText('');
+    setDateOverride(null);
+    setCourseOverride(undefined);
+  };
+
+  const submit = async () => {
+    if (!parsed.title || busy) return;
+    setBusy(true);
+    try {
+      await repo.createCalendarEvent({
+        owner_id: ownerId,
+        title,
+        date,
+        category: 'event',
+        note: null,
+        created_by: ownerId, // personal — added by the owner
+      });
+      reset();
+      onClose();
+      await onAdded();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const fellBack = !parsed.dateFound && dateOverride === null;
+  return (
+    <div className={'quick-add' + (open ? ' is-open' : '')} ref={boxRef}>
+      <form
+        className="quick-add-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <input
+          ref={inputRef}
+          className="quick-add-input"
+          aria-label="Add to your calendar"
+          placeholder={'Add something: "Math §4.3 due Friday"'}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (!e.target.value.trim()) reset();
+          }}
+        />
+        <button type="submit" className="btn small" disabled={!parsed.title || busy}>
+          {busy ? 'Adding…' : 'Add'}
+        </button>
+        <button
+          type="button"
+          className="btn ghost small quick-add-more"
+          onClick={() => {
+            onMoreOptions(typed ? title : '', date);
+            reset();
+          }}
+        >
+          More options
+        </button>
+        <button type="button" className="btn ghost small quick-add-cancel" onClick={() => { reset(); onClose(); }}>
+          Cancel
+        </button>
+      </form>
+
+      {typed && (
+        <p className="quick-add-preview" aria-live="polite">
+          <span className="quick-chip">
+            <Icon name="calendar" size="0.9em" />
+            {previewDate(date)}
+            {/* Invisible, over the chip: clicking the chip opens the picker. */}
+            <input
+              type="date"
+              aria-label="Date"
+              value={date}
+              onClick={(e) => e.currentTarget.showPicker?.()}
+              onChange={(e) => e.target.value && setDateOverride(e.target.value)}
+            />
+          </span>
+          {fellBack && (
+            <span className="quick-add-note">
+              no date found, so {fallbackDate === today() ? 'today' : 'the day you picked'}
+            </span>
+          )}
+          <span className="quick-sep">·</span>
+          <select
+            className="quick-chip"
+            aria-label="Course"
+            value={classId ?? ''}
+            onChange={(e) => setCourseOverride(e.target.value || null)}
+          >
+            <option value="">No course</option>
+            {classes.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+          <span className="quick-sep">·</span>
+          <span className="quick-add-title">
+            {parsed.title ? `“${parsed.title}”` : <em>type what it is</em>}
+          </span>
+        </p>
+      )}
     </div>
   );
 }

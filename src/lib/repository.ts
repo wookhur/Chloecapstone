@@ -464,6 +464,25 @@ export async function releaseCounselorSlot(slotId: string): Promise<void> {
 export const createCalendarEvent = (e: Omit<CalendarEvent, 'id' | 'created_at'>) =>
   insertRow<CalendarEvent>(mem.calendarEvents, 'calendar_events', e);
 
+/**
+ * Insert several events at once: a repeating one is written as one real row
+ * per date, the way the teacher tool writes repeating assignments, so nothing
+ * else in the app needs to know about repeats.
+ */
+export async function createCalendarEvents(
+  rows: Omit<CalendarEvent, 'id' | 'created_at'>[],
+): Promise<CalendarEvent[]> {
+  if (rows.length === 0) return [];
+  if (!isSupabaseConfigured) {
+    const created = rows.map((r) => ({ ...r, id: uuid(), created_at: nowISO() })) as CalendarEvent[];
+    mem.calendarEvents.push(...created);
+    return created;
+  }
+  const { data, error } = await supabase!.from('calendar_events').insert(rows).select();
+  if (error) throw error;
+  return data as CalendarEvent[];
+}
+
 export async function deleteCalendarEvent(id: string): Promise<void> {
   if (!isSupabaseConfigured) {
     mem.calendarEvents = mem.calendarEvents.filter((e) => e.id !== id);

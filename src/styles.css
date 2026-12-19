@@ -492,11 +492,79 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   --cal-ink: var(--ink-faint); --cal-ink-other: var(--surface-3);
     --cal-event-bg: var(--surface-2);
 }
+/* The month row: the month is the page's heading on the left, Today and the
+   arrows on the right. Same pattern on every screen; only the sizes change. */
 .calendar-head {
   display: flex; align-items: center; justify-content: space-between;
-  gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-3);
+  gap: var(--space-2); margin-bottom: var(--space-3);
 }
-.calendar-head h2 { margin: 0; font-size: var(--text-lg); }
+.calendar-month { margin: 0; font-size: var(--text-xl); white-space: nowrap; }
+.calendar-nav { display: flex; align-items: center; gap: 2px; }
+.calendar-nav .btn { min-width: 32px; justify-content: center; }
+.calendar-arrow { padding-inline: 0; }
+/* Month / Week: the app's segmented track, sized to sit with the ghost buttons. */
+.calendar-view { margin-right: var(--space-2); flex: none; padding: 2px; }
+.calendar-view .toggle { padding: 0.2rem 0.7rem; }
+
+/* Course chips on the left, the page's two actions on the right. */
+.calendar-toolbar {
+  display: flex; align-items: flex-start; gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.calendar-toolbar .cal-legend { flex: 1; min-width: 0; margin-bottom: 0; }
+.calendar-actions { display: flex; gap: var(--space-1); flex: none; }
+/* One-line entry above the grid. The parse shows underneath as chips the
+   student can correct before anything is added. */
+.quick-add { margin-bottom: var(--space-3); }
+.quick-add-row { display: flex; align-items: center; gap: var(--space-1); }
+.quick-add-input {
+  flex: 1; min-width: 0; font: inherit; font-size: var(--text-sm);
+  padding: 0.4rem 0.7rem; border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+}
+.quick-add-input::placeholder { color: var(--ink-faint); }
+.quick-add-cancel { display: none; } /* phones only: there the box can be closed */
+.quick-add-preview {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-soft);
+}
+.quick-chip {
+  position: relative; display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm);
+  cursor: pointer;
+}
+/* The real date input lies invisibly over its chip and opens the picker. */
+.quick-chip input[type='date'] {
+  position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; border: 0;
+}
+.quick-add-note { color: var(--ink); font-weight: 500; }
+.quick-sep { color: var(--ink-faint); }
+.quick-add-title { color: var(--ink); }
+.repeat-row { margin-bottom: var(--space-3); }
+
+/* "Remind me the night before": one switch under the calendar. */
+.night-before { margin-top: var(--space-5); }
+.night-before .meta { margin: var(--space-1) 0 0; }
+.night-before-problem { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--danger-ink); }
+.switch-row {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font-size: var(--text-sm); font-weight: 500; cursor: pointer;
+}
+input[role='switch'] {
+  appearance: none; flex: none; width: 34px; height: 20px; margin: 0;
+  border-radius: 999px; background: var(--line-strong); position: relative; cursor: pointer;
+  transition: background-color 0.15s var(--ease);
+}
+input[role='switch']::before {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+  border-radius: 50%; background: #fff; transition: transform 0.15s var(--ease);
+}
+input[role='switch']:checked { background: var(--cal-today, #4772fa); }
+input[role='switch']:checked::before { transform: translateX(14px); }
+input[role='switch']:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.repeat-summary { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--ink-soft); }
+.calendar-empty { margin-bottom: var(--space-3); }
 .calendar-grid {
   /* minmax(0, 1fr), not 1fr: a bare 1fr track refuses to shrink below its
      content, so one long assignment title widened Monday and pushed Friday and
@@ -531,10 +599,27 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   background: var(--cal-today); color: #fff; font-weight: 500;
 }
 .calendar-items { display: flex; flex-direction: column; gap: 4px; }
+/* Week view: the same cells, as seven tall columns with no "+N more" cap. */
+.calendar-grid.is-week .calendar-cell { min-height: 420px; }
 /* Past days fade back, pills and all. Dimming the past is what makes the
-   current week come forward, without adding a highlight to anything. The
-   children fade rather than the cell, so the hairlines stay even. */
-.calendar-cell.is-past > * { opacity: 0.55; }
+   current week come forward, without adding a highlight to anything.
+
+   Each thing fades on its own rather than the whole cell, for two reasons:
+   the hairlines stay even, and one thing is exempt. An assignment that is
+   past due and not done is the most urgent item on the calendar, so it keeps
+   full strength. (Opacity multiplies down to children, so a faded cell could
+   never hold an unfaded pill.) Done work fades wherever it sits. */
+.calendar-cell.is-past .calendar-cell-head,
+.calendar-grid.is-compact .is-past .calendar-date, /* phone: no head around it */
+.calendar-cell.is-past .calendar-item:not(.is-overdue),
+.calendar-cell.is-past .calendar-more,
+.calendar-cell.is-past .calendar-dot:not(.is-overdue),
+.calendar-item.is-done,
+.calendar-dot.is-done { opacity: 0.55; }
+/* Overdue: one quiet signal, a 2px red edge. The pastel and the subject's own
+   text colour stay, so it still reads as Maths or Biology first. */
+.calendar-item.is-overdue { border-left: 2px solid #c0392f; padding-left: 4px; }
+.calendar-item.is-overdue.is-row { padding-left: 10px; }
 
 /* An assignment is one filled bar: the pastel carries the subject, the text is
    a deeper tone of the same hue. No border, no dot. A personal event stays
@@ -571,18 +656,16 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   .calendar-add { opacity: 0.55; }
 }
 
-.calendar-head.is-compact { flex-wrap: nowrap; margin-bottom: var(--space-2); }
-.calendar-head.is-compact h2 { font-size: var(--text-md); white-space: nowrap; }
-.calendar-nav { display: flex; align-items: center; gap: 2px; }
-.calendar-nav .btn { min-width: var(--tap); justify-content: center; }
-.calendar-arrow { padding-inline: 0; }
 
 /* Phone calendar: a compact grid of dates with up to three dots each, and the
    chosen day's items listed underneath. Each day is a button, so the whole
    square is the tap target. */
-.calendar-grid.is-compact .calendar-weekday { padding: 6px 0; }
+/* On a phone the day list is the content and the grid is the index, so the
+   grid gives up height: 44px days (still a full tap target, all six weeks),
+   leaving room for at least two of the day's rows above the tab bar. */
+.calendar-grid.is-compact .calendar-weekday { padding: 3px 0; }
 .calendar-grid.is-compact .calendar-cell {
-  min-height: 52px; padding: 6px 0; gap: 5px; border-left: 0;
+  min-height: 44px; padding: 4px 0; gap: 4px; border-left: 0;
   align-items: center; background: transparent; font: inherit; cursor: pointer;
 }
 .calendar-grid.is-compact .calendar-date {
@@ -592,23 +675,42 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .calendar-grid.is-compact .is-selected:not(.today) .calendar-date {
   background: #ecedf0; color: var(--ink); font-weight: 500;
 }
+/* Overdue, unfinished work on a phone: the dot is too small to say it, so the
+   date number does, in red at full strength even on a faded past day. Today's
+   blue circle wins if a day is both. */
+.calendar-grid.is-compact .has-overdue:not(.today) .calendar-date {
+  color: #c0392f; font-weight: 500; opacity: 1;
+}
 .calendar-dots { display: flex; gap: 3px; height: 5px; }
 .calendar-dot { width: 5px; height: 5px; border-radius: 50%; }
 
-.calendar-day { margin-top: var(--space-4); }
+.calendar-day { margin-top: var(--space-2); }
 .calendar-day-head {
   display: flex; align-items: center; justify-content: space-between;
-  gap: var(--space-2); margin-bottom: var(--space-2);
+  gap: var(--space-2); margin-bottom: var(--space-1);
 }
 .calendar-day-head h3 { margin: 0; font-size: var(--text-base); }
 .calendar-day-list { display: flex; flex-direction: column; gap: 6px; }
 .calendar-item.is-row {
-  height: auto; min-height: 48px; padding: 8px 12px; gap: 10px;
+  height: auto; min-height: 44px; padding: 6px 12px; gap: 10px;
   border-radius: 8px; font-size: var(--text-sm); line-height: 1.3;
 }
 .calendar-item-text { display: flex; flex-direction: column; min-width: 0; }
 .calendar-item-sub { font-size: 11px; font-weight: 400; opacity: 0.8; }
 .calendar-day-empty { margin: 0; padding: var(--space-3) 0; color: var(--cal-ink); font-size: var(--text-sm); }
+/* Phone week view: seven of those day lists, one after another. Today and the
+   fading of past days work as they do on the grid. */
+.calendar-week-list .calendar-day.in-week { margin-top: var(--space-3); }
+.calendar-week-list .calendar-day.in-week:first-child { margin-top: var(--space-1); }
+.calendar-week-list .calendar-day-empty { padding: var(--space-1) 0; }
+.calendar-day.in-week.is-past .calendar-day-head,
+.calendar-day.in-week.is-past .calendar-day-empty,
+.calendar-day.in-week.is-past .calendar-item:not(.is-overdue) { opacity: 0.55; }
+.calendar-day-today {
+  margin-left: var(--space-2); padding: 1px 7px; border-radius: 999px;
+  background: var(--cal-today); color: #fff; font-size: 11px; font-weight: 500;
+  vertical-align: 2px;
+}
 
 /* Calendar course legend / filter */
 .cal-legend { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }
@@ -1036,13 +1138,29 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 
   /* Calendar page: everything above the grid is trimmed so the first week
      shows without scrolling on a phone. */
-  .calendar-page .page-head { margin-bottom: var(--space-3); }
-  .calendar-page .page-head h1 { margin: 0; }
-  .calendar-page .page-head p { display: none; }
-  .calendar-page .page-head .row-between { align-items: center; flex-wrap: nowrap; }
-  .calendar-page .cal-legend { margin-bottom: var(--space-2); }
-  .btn.calendar-export { background: transparent; border-color: transparent; min-width: var(--tap); justify-content: center; }
-  .calendar-export-label { display: none; }
+  .calendar-month { font-size: var(--text-lg); }
+  .calendar-nav .btn { min-width: var(--tap); }
+  /* Each segment is a full tap target; the track loses its inset so the row
+     stays as tall as the buttons beside it. */
+  .calendar-view { padding: 0; margin-right: 0; }
+  .calendar-view .toggle { min-height: var(--tap); padding: 0 0.6rem; }
+  .calendar-head { margin-bottom: var(--space-1); }
+  .calendar-toolbar { align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); }
+  .calendar-actions { display: none; }
+  /* The chips have the row to themselves. Running it out to the screen's
+     right edge (through the page's 0.9rem side padding) makes the cut-off
+     chip read as "more this way" rather than as clipped. */
+  .calendar-page .cal-legend {
+    margin-right: -0.9rem; padding-right: 0.9rem; scroll-padding-inline: 0 0.9rem;
+    max-width: none; /* the shared scroll rule caps it at 100% */
+  }
+  /* Opened from the day list's + Add, like the form; it keeps the fold. */
+  .quick-add:not(.is-open) { display: none; }
+  .quick-add-row { flex-wrap: wrap; }
+  .quick-add-input { flex: 1 1 100%; min-height: var(--tap); font-size: 16px; } /* 16px: iOS won't zoom */
+  .quick-add-cancel { display: inline-flex; margin-left: auto; }
+  .quick-chip { min-height: var(--tap); }
+  .switch-row { min-height: var(--tap); }
   .toolbar .select { width: 100%; }
 
   .disc-toolbar { flex-direction: column; align-items: stretch; }

@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { dueLabel, today } from '../../lib/dates';
 import type { ClassInfo } from '../../lib/types';
 import { displayName } from '../../lib/names';
+import { FEATURES } from '../../lib/features';
 
 /** Course front page: recent activity stream, Canvas-style. */
 export default function CourseHome({ cls }: { cls: ClassInfo }) {
@@ -69,7 +70,7 @@ export default function CourseHome({ cls }: { cls: ClassInfo }) {
         )}
       </div>
 
-      {topics.length > 0 && (
+      {FEATURES.full && topics.length > 0 && (
         <div className="section">
           <div className="row-between mb-3">
             <h2 className="section-title">Active discussions</h2>

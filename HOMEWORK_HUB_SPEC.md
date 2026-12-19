@@ -1,223 +1,332 @@
-# Homework Hub — Calendar Restyle
+# Homework Hub — the plan, and Phase 2
 
 Repo: `github.com/wookhur/Chloecapstone` · Live: duesis.com
-Drop this file in the repo root. Written for Claude Code.
-Last updated: 2026-12-19
+Written for Claude Code. **Build Phase 2 only.** Phase 3 and 4 are here so the
+direction is on record, not to be started.
 
 ---
 
-## 1. The job
+## 0. Where this is going
 
-The app already works. The calendar already exists at `/calendar`, with subject
-colors, course filters, month navigation, iCal export, and manual event entry.
+Two things will make a student use this instead of what they already use:
 
-**This is a restyle, not a build.** Four specific changes, listed in section 3.
-Nothing else in the app should be touched.
+1. **It is TickTick's calendar, free.** TickTick charges about $36/year for its
+   calendar view. Ours is the same idea and costs nothing.
+2. **Homework is already in it.** One student adds an assignment, the rest of
+   the class sees it. TickTick cannot do this at all — it has no concept of a
+   class.
 
-Scope discipline matters here more than usual: this codebase has discussions,
-practice quizzes, a counselor console, a parent view, Google Classroom import,
-and a weekly email digest. None of that is in scope. If a change seems to require
-touching those, stop and ask.
+Everything below serves one of those two. Anything that serves neither is out,
+however good a feature it is on its own.
 
----
-
-## 2. Why
-
-The original premise was that **teachers post assignments into the app.** That is
-false at this school — there is no official homework system, teachers each do
-their own thing, and most just say it out loud in class. That is why usage
-stopped after July.
-
-Fixing that premise is a later, larger job (students enter the homework and
-classmates see it). Before any of that, the calendar has to be good, because of
-what a real user told us.
-
-### What the user said
-
-A student at the school who used TickTick for homework:
-
-- She liked **the calendar view** specifically — not the list.
-- She called the app **"aesthetic."**
-
-So the calendar is the product's face, and visual quality is the adoption
-mechanism, not decoration. That is what this pass is for.
-
-(Worth knowing: TickTick's calendar view is a **paid** feature, roughly $36/year.
-Homework Hub gives it away free.)
+**Phase 2** clears the room — the app currently looks like a half-built Canvas,
+and that is the wrong shape for either goal.
+**Phase 3** closes the gap with TickTick.
+**Phase 4** builds the thing TickTick can't.
 
 ---
 
-## 3. The four changes
+# PHASE 2 — make it one app (build this)
 
-### 1. Pills: outlined + dot → filled pastel
+## 1. The problem
 
-This is the big one — most of the visual difference.
+The calendar looks right. The app around it does not, and the reason is
+structural rather than visual.
 
-Today each assignment renders as a bordered box with a colored dot and text:
-three competing elements per pill. The reference uses **one filled pastel bar**
-with text in a deeper tone of the same hue. No border, no dot.
+**It is shaped like every other LMS.** Dashboard, course cards, announcements,
+discussions, a To Do list, per-course tabs. That shape was copied from the
+category, not derived from what this school needs — which is why it reads as
+generic however well the CSS is written.
 
-### 2. Light theme as the default
+**Five nav items, three of which show the same homework.**
 
-The app currently follows the device's appearance setting. The reference look is
-light and airy, and that is the target. Make light the default rather than
-following the device.
+**And the dashboard is a display case for data that never arrives.** "Recent
+announcements", "2 due", course cards — all of it exists only if teachers post
+assignments into the app. They don't. In real use those panels are empty; they
+are full in the demo only because the sample data pretends otherwise.
 
-Dark mode may stay in the codebase and should not visibly break, but it is not
-what is being judged on Tuesday. Do not spend time tuning it.
+So this phase is a **reduction**: one screen, two nav items, everything else
+switched off. It is also what makes the app a task-and-calendar app rather than
+a course-management app, which is the shape Phase 3 needs.
 
-### 3. Dim past dates
+## 2. The decisions
 
-Days before today render their whole contents at 55% opacity, pills included.
+Already made — build these, don't re-open them.
 
-This sounds minor and is not. Dimming the past makes the current week jump
-forward without adding any highlight, and it is most of why the reference reads
-as calm.
+### Home is the calendar
 
-### 4. Drag a pill to another day to change its due date
+After sign-in, land on `/calendar`, not `/dashboard`.
 
-The only new behaviour. Desktop only — no touch drag.
+### Nav goes from five to two
 
-Lowest priority of the four. If time runs short, ship 1–3; the look is what
-matters on Tuesday.
+Keep **Calendar** and **Classes**. Classes stays because a student must pick
+their courses for the calendar to have anything in it.
 
----
+### Everything else is switched off, not deleted
 
-## 4. Design spec
+Behind **one** flag — a single exported constant, e.g. `FEATURES.full` in
+`src/lib/features.ts`, default `false`:
 
-### Reference images — look at these first
+- Dashboard
+- Discussions
+- To Do
+- Practice quizzes
+- Counselor console
+- Parent/family view
+- Google Classroom import
+- Weekly email digest (the UI only; leave the Supabase function alone)
 
-In `design-reference/`:
+Routes stay registered and the code stays in the repo — only the nav links and
+entry points disappear. Setting the flag to `true` brings the whole app back
+exactly as it is today. Nothing is deleted, and the student can see precisely
+what changed.
 
-| file | what it is |
-|------|-----------|
-| `01-ticktick-month-view.jpg` | **The main reference.** Layout, pill treatment, spacing, the whole feel |
-| `02-ticktick-visual-language.jpg` | TickTick's marketing page — palette and tone |
-| `03-duesis-current-landing.jpg` | Homework Hub's sign-in page today |
+Course-detail tabs belonging to a switched-off feature go with it.
 
-**Read `01` before writing any CSS.** The tokens below were derived from it, but
-the image carries things the numbers do not.
+## 3. Fix: overdue work must not fade
 
-**Reference, not a target to clone.** Match the *restraint* — the airiness, the
-muted palette, the absence of visual noise. Do not reproduce their layout chrome,
-iconography, or branding. A month grid with colored event bars is a generic
-pattern that Google, Apple and Outlook all use; that is the part we are drawing
-on.
+Phase 1 dims every past day to 55%, pills included. That was a mistake: an
+assignment that is **overdue and not ticked off** is the most urgent thing on
+the calendar, and right now it is the faintest.
 
-Keep `design-reference/` out of version control.
+- Past days dim as now — **except** assignments past due and not marked done.
+  Those stay at full opacity.
+- Give them one quiet signal: text in `#C0392F` on the existing pastel, **or** a
+  2px left edge in that red. One, not both.
+- Done work dims normally wherever it sits; the existing strike-through stays.
+- Past personal events dim normally. This is about homework only.
 
-### The core idea
+Test it: a past-due unfinished assignment is not at 0.55, a done one is.
 
-**Pastel pill bars on a near-white grid.** No shadows, no gradients, no icons
-inside the grid. The restraint is the design.
+## 4. Polish, now that the calendar is the whole app
 
-### Month grid
+**No "Calendar" page title.** If the calendar is the app, a heading saying
+Calendar is noise. Drop the h1 and subtitle; **the month name becomes the
+heading** — size it to `--text-xl`.
 
-```
-background        #FFFFFF
-cell border       1px #EDEDED          hairline only, no outer shadow
-cell min-height   110px
-weekday row       11px #9AA0A6, centered
-date number       11px, #9AA0A6, top-left, 6px padding
-today             number in white on a #4772FA filled circle, 20px
-other-month days  #C8CCD0
-past dates        whole cell contents at 55% opacity — pills included
-```
+**Desktop header matches the phone one.** Month on the left, `Today` and `‹ ›`
+on the right, instead of `‹ Prev · December 2026 Today · Next ›` spread across
+the width. One pattern, two sizes.
 
-Weekends get no special color. Resist the urge.
+**Above the grid, that leaves:** month row, course filter chips, `+ Add event`,
+Export. Keep the phone trimming from Phase 1.
 
-### Assignment pill
+## 5. Guardrails
 
-```
-width             cell width minus 8px
-height            19px
-radius            4px
-font              11px / weight 500, single line, ellipsis, 6px left padding
-gap               4px vertical between pills
-no border, no dot — the fill carries the color
-hover             background darkens ~4%, cursor: grab
-overflow          past 4 in a cell, show "+N more" as a plain grey line
-```
+- Branch `phase-2-one-app`. Push it; do **not** merge to `main` or the deploy
+  branch, and do not deploy to duesis.com.
+- Don't touch the database schema, auth, or `subjectColor()`.
+- Full suite passes with the flag `false`; tests for switched-off features are
+  skipped, not deleted.
+- Screenshot `/calendar?demo` at 390×844 and 1440×900 when done.
 
-### Subject colors
+## 6. Done when
 
-Pastel background, deeper text of the same hue:
-
-| name     | background | text      |
-|----------|------------|-----------|
-| lavender | `#EDEBFB`  | `#5B4FC4` |
-| mint     | `#E4F5EC`  | `#2E7D55` |
-| peach    | `#FDEDE8`  | `#C2552F` |
-| sky      | `#E6F1FD`  | `#2A6BB8` |
-| lemon    | `#FBF3DC`  | `#8A6A1A` |
-| rose     | `#FBE9EF`  | `#B03A62` |
-
-⚠️ **Subject colors are shared.** `src/lib/` defines them and the dashboard course
-cards, filter chips and other pages use the same values. Changing the palette
-changes those too. Check what else consumes it before editing, and say what will
-be affected.
-
-### Typography
-
-Nothing heavier than weight 500 inside the grid.
-
-### Mobile
-
-Students are on phones — the mobile calendar matters at least as much as desktop.
-Check how it currently renders before changing anything; if it already collapses
-sensibly, restyle it to match and leave the structure alone.
-
-If it does not, use the standard pattern (Google, Apple and TickTick all do this):
-compact grid with up to 3 colored dots per day, tapping a date opens that day's
-list below the grid. No drag on mobile.
+- Sign-in lands on the calendar
+- Two nav items
+- One flag flips the old app back on, whole
+- Overdue unfinished work is visible, not faded
+- No page title above the month
+- Desktop and phone headers share one pattern
+- Tests pass, no console errors
+- Pushed to `phase-2-one-app`, nothing deployed
 
 ---
 
-## 5. Before starting
+# PHASE 3 — close the gap with TickTick (build this)
 
-Report these, then wait:
+Phase 2 and 2b are done and on `phase-2-one-app`. This continues from there.
 
-1. Which branch does Netlify deploy from? The repo's default branch is currently
-   a `claude/…` branch, while the README says Netlify builds from `main`. Confirm
-   which one is live before any push.
-2. Where is the calendar component, and where are the subject colors defined?
-3. What else consumes those colors?
-4. How does the calendar currently render on mobile?
+The pitch is "TickTick's paid calendar, free." Right now that's only half true:
+we match the month view and the look, and we're missing four things students
+actually use. These four, in this order. Nothing else from TickTick.
 
----
+**Guardrails, same as before**
 
-## 6. Checking the work
-
-`?demo` runs the whole app on built-in sample data with no sign-in:
-
-```
-npm run dev          →  http://localhost:5173/calendar?demo
-```
-
-Use it. It is the fastest way to see a full calendar with real-looking data.
-
-Screenshot at **390px** and **1440px**, compare against
-`design-reference/01-ticktick-month-view.jpg`, list what does not match, fix,
-repeat. Expect two or three rounds.
-
-There is a Playwright suite (`npm test`) covering the calendar. Run it after the
-restyle — a styling change can break selectors.
+- Work on `phase-2-one-app` (Phase 2 and 2b are already on it). When all four
+  items below are done and the checks pass, **merge it to `main` and deploy to
+  duesis.com** — the student sees this live before Tuesday, so shipping is the
+  point. Push `main` and `claude/file-repo-push-8z5tyn` both, as before, and
+  confirm the live bundle changed before saying it's up.
+- Don't touch the database schema, auth, or `subjectColor()`. Everything here
+  works with the tables that exist. (The schema change belongs to Phase 4.)
+- `FEATURES.full` must still flip the old app back on, whole. Tests pass with the
+  flag both ways.
+- Nav stays at two. All four items below live inside the calendar page — if
+  something seems to need a third nav item, stop and ask.
+- One commit per numbered item. Screenshot `/calendar?demo` at 390×844 and
+  1440×900 after each.
+- Desktop and phone both matter. Phase 2b's phone budget holds: at 390×844 with
+  the demo banner, two day-list rows stay visible and tap targets stay ≥44px.
 
 ---
 
-## 7. Done when
+## 1. Week view
 
-- The calendar is light, with filled pastel pills and no dots or borders
-- Past days are dimmed; today is marked
-- Correct at 390px and at 1440px
-- `npm test` passes
-- No console errors
-- Nothing outside the calendar changed appearance unintentionally
+A month grid shows 42 days and says almost nothing about any of them. Homework
+runs on weeks.
+
+- A **Month / Week toggle** on the right of the existing month row, left of
+  `Today` and the arrows. A segmented control, not two buttons.
+- Week view shows the seven days of one week as **columns on desktop**, each
+  column listing that day's assignments as the same pastel bars, with no
+  "+N more" cap — there is room.
+- **On a phone, week view is a list, not a grid**: seven day headings stacked
+  down the page, each with its items as full-width rows (reuse the day-list row
+  from Phase 2b). Seven 50px columns would repeat the mistake Phase 1 made.
+- `‹ ›` step by week in week view and by month in month view. `Today` jumps to
+  the week or month containing today, whichever view is open.
+- The chosen view **persists** across reloads (localStorage, one key).
+- Today, past-day dimming, the overdue red edge and the done strike-through all
+  behave exactly as they do in month view.
+
+## 2. Natural-language entry
+
+Today adding anything means four fields. In Phase 4 students post homework *for
+each other*, and nobody does that four fields at a time — so this is really
+Phase 4's groundwork, not a convenience.
+
+- One text box above the grid: *"Math §4.3 due Friday"* → parsed into title,
+  date, and course where it can be matched.
+- Use **chrono-node** for the date; don't hand-roll date parsing.
+- Match a course by name or subject word against the student's own enrolled
+  classes only (`myClassIds`). No match → no course, which is fine.
+- **Show the parse before it commits**: under the box, a line like
+  `Fri 9 Jan · Algebra II · "§4.3"` with the date and course as the chips the
+  student can correct. Never silently guess a date wrong.
+- No date found → default to today and say so in that preview line.
+- The existing four-field form stays, behind a "More options" link. This replaces
+  the fast path, not the precise one.
+- Keep it to the calendar page. This is not a global command bar.
+
+## 3. Repeating assignments
+
+`weeklyDates(startISO, endISO, weekday)` in `src/lib/dates.ts` already does the
+work and is already used by the teacher bulk tool. This is mostly UI.
+
+- In the add flow (both the NL box's "More options" and the form): a **Repeat**
+  control — none / every week / every two weeks — plus an end date.
+- Cap it at the existing 60-occurrence limit `weeklyDates()` enforces; say what
+  will be created before creating it ("creates 12 items, Jan 9 – Mar 27").
+- Creating writes **real dated rows**, as the teacher tool already does. No new
+  recurrence table, no new column — that keeps the schema untouched and keeps
+  every other screen working unchanged.
+- Deleting one occurrence deletes only that one. That's the honest consequence of
+  dated rows, and it's acceptable; don't build a series-delete.
+
+## 4. Reminders
+
+`src/lib/reminders.ts` exists and already does browser notifications. Tidy and
+surface it rather than build something new.
+
+- A single toggle on the calendar page: **"Remind me the night before"**, off by
+  default.
+- Turning it on asks for notification permission at that moment, not on page
+  load. Permission denied → the toggle goes back off and says so plainly in one
+  line; never leave it looking on when it can't fire.
+- Fires for unfinished assignments only — ticked-off work is not news.
+- This is a browser notification on a device the student has the app open on. It
+  is **not** email or push, and the UI must not imply it is. One line under the
+  toggle saying so is enough.
 
 ---
 
-## 8. Notes
+**Deliberately not copied:** Pomodoro timer, habit tracker, kanban board,
+Eisenhower matrix. Each works exactly the same whether or not homework is in the
+app, so none of them is a reason to switch to us — and each would cost a nav slot
+Phase 2 just cleared.
 
-- Commits small and readable, one per change. The student owns this project and
-  will have to explain this work later.
-- Push only after confirming which branch is live (section 5, item 1).
+## Done when
+
+- Month / Week toggle works on both sizes, phone week view is a list, choice persists
+- One-line entry parses date and course, shows the parse before committing
+- Repeat creates the right dated rows and says how many first
+- The reminder toggle asks permission when flipped and never lies about state
+- Nav is still two items; `FEATURES.full` still restores the old app whole
+- Tests pass with the flag off and on, with a test for each of the four
+- No console errors; phone fold budget from 2b still holds
+- Merged to `main`, both branches pushed, and **live on duesis.com** — verified
+  by the `/assets/index-*.js` bundle name changing, not assumed
+
+---
+
+# PHASE 4 — the part TickTick can't do (not yet)
+
+Students enter the homework and their classmates see it. One person adds "Unit 4
+quiz, Friday", everyone in that class section gets it, with a confirmation count
+("3 classmates confirmed") so one person's mistake doesn't mislead the class.
+
+Needs a schema change, and a line in the product stating plainly that it shares
+**due dates, not answers** — which matters if the school ever asks.
+
+This is the only reason to build this app rather than tell students to buy
+TickTick.
+
+---
+
+# PHASE 2b — fix what Phase 2 got wrong on phones (DONE, on `phase-2-one-app`)
+
+Seen at 390×844 on the `phase-2-one-app` branch. Three problems, all on phones;
+desktop stays as it is.
+
+## 1. The loudest thing on screen is the least important action
+
+`+ Add event` is a black filled button — darker than the month heading, darker
+than today's blue circle. Opening a homework calendar, the eye lands first on a
+button for adding a personal event.
+
+It is also redundant: the day list below the grid **already has its own `+ Add`**
+for the selected day, which is the better place anyway because it knows which
+day you mean.
+
+On phones:
+
+- Remove `+ Add event` and Export from the row above the grid entirely.
+- Put Export on the month row as an icon button, after the `‹ ›` arrows.
+- Adding events happens through the day list's existing `+ Add`.
+
+That leaves the course chips alone on their own full-width row, which also fixes
+the second problem.
+
+## 2. The chip row reads as broken rather than scrollable
+
+With two buttons crowded against it, only one and a half chips are visible and
+nothing signals that the row scrolls. Once the buttons move (above), the chips
+get the full width and the cut-off chip at the right edge reads as "more this
+way", which is the standard affordance.
+
+## 3. Overdue work is invisible on a phone
+
+Phase 2 gave overdue assignments a 2px red left edge. A phone shows dots, not
+bars, so the fix never reaches it — at 5px the overdue dot is indistinguishable
+from any other.
+
+Fix: **when a day has overdue, unfinished work, its date number turns `#C0392F`
+at weight 500.** The dot stays as it is. A coloured numeral is readable at a
+glance; a 5px dot is not.
+
+Today's blue circle wins if a day is somehow both.
+
+## 4. The grid says little and takes two thirds of the screen
+
+42 cells of mostly-empty space get ~340px, while the day list — the only part
+that says what is actually due — gets about 80px and is clipped by the tab bar.
+On a phone that is backwards: the list is the content, the grid is the index.
+
+Target: **at 390×844, at least two day-list rows are fully visible without
+scrolling.** Find the budget however works best — a shorter cell (52px is
+generous), tighter gaps above the grid. Don't shrink tap targets below 44px, and
+don't drop a week from the grid.
+
+Judge it with the demo banner present, as the current screenshots do; that is the
+worst case and production has no banner.
+
+## Done when
+
+- No filled dark button above the grid on a phone
+- Chips have the row to themselves and visibly scroll
+- A day with overdue work shows a red date number
+- Two day-list rows are visible at 390×844 without scrolling
+- Desktop is unchanged — check a 1440 screenshot
+- Tests pass with the flag off and on; add a test for the red date number
+- Committed to `phase-2-one-app`, still not deployed

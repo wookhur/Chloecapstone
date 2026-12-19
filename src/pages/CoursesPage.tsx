@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { subjectColor } from '../lib/subjectColor';
 import { displayName } from '../lib/names';
 import { SCHOOL_YEAR } from '../lib/types';
+import { FEATURES } from '../lib/features';
 import Icon from '../components/Icon';
 
 /** Canvas "All Courses" — the flat list of everything you're enrolled in / teach. */
@@ -20,7 +21,8 @@ export default function CoursesPage() {
   return (
     <div>
       <div className="page-head">
-        <h1>Courses</h1>
+        {/* Called Classes while the app is reduced, to match its nav item. */}
+        <h1>{FEATURES.full ? 'Courses' : 'Classes'}</h1>
         <p>{SCHOOL_YEAR} school year.</p>
       </div>
 
@@ -29,9 +31,11 @@ export default function CoursesPage() {
           {myClasses.length} course{myClasses.length === 1 ? '' : 's'}
         </span>
         <div className="inline gap-1">
-          <Link to="/courses/import" className="btn small secondary">
-            <Icon name="download" /> Import from Google Classroom
-          </Link>
+          {FEATURES.full && (
+            <Link to="/courses/import" className="btn small secondary">
+              <Icon name="download" /> Import from Google Classroom
+            </Link>
+          )}
           {isTeacher ? (
             <Link to="/courses/manage" className="btn small">
               Manage classes & homework
@@ -49,7 +53,13 @@ export default function CoursesPage() {
           {isTeacher
             ? 'You don\'t teach any classes yet.'
             : 'You aren\'t enrolled in any courses yet.'}{' '}
-          <Link to="/courses/import">Import from Google Classroom <Icon name="arrow-right" size="0.9em" /></Link>
+          {FEATURES.full ? (
+            <Link to="/courses/import">Import from Google Classroom <Icon name="arrow-right" size="0.9em" /></Link>
+          ) : (
+            !isTeacher && (
+              <Link to="/courses/browse">Browse all courses <Icon name="arrow-right" size="0.9em" /></Link>
+            )
+          )}
         </div>
       ) : (
         <div className="table-scroll">
