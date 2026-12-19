@@ -47,6 +47,26 @@ test.describe('phone layout', () => {
     expect(tooSmall, JSON.stringify(tooSmall)).toEqual([]);
   });
 
+  test('the calendar becomes a dot grid with the chosen day listed below', async ({ page }) => {
+    await page.goto('/calendar');
+    // No pills squeezed into 50px columns: days show dots instead.
+    await expect(page.locator('.calendar-grid.is-compact')).toBeVisible();
+    await expect(page.locator('.calendar-grid .calendar-item')).toHaveCount(0);
+
+    // Today is chosen to start with; its homework is listed under the grid.
+    const todayCell = page.locator('.calendar-cell.today');
+    await expect(todayCell).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.calendar-day')).toContainText('Quadratics worksheet');
+
+    // Tapping another day lists that day instead, and every day is a real tap target.
+    const dayWithEvents = page.locator('.calendar-cell:has(.calendar-dot)').last();
+    expect((await dayWithEvents.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await dayWithEvents.click();
+    await expect(dayWithEvents).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.calendar-day .calendar-item').first()).toBeVisible();
+    await expect(page.locator('.calendar-day')).not.toContainText('Quadratics worksheet');
+  });
+
   test('the nav rail becomes a bottom bar and content clears it', async ({ page }) => {
     await page.goto('/dashboard');
     expect(await page.$eval('.global-rail', (e) => getComputedStyle(e).position)).toBe('fixed');
@@ -61,15 +81,27 @@ test.describe('phone layout', () => {
   });
 });
 
-test.describe('dark mode', () => {
-  test.use({ colorScheme: 'dark' });
+test.describe('theme', () => {
+  const luminance = (color: string) => {
+    const [r, g, b] = color.match(/\d+/g)!.map(Number);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
 
-  test('surfaces and text invert with the OS setting', async ({ page }) => {
+  test.describe('on a device set to dark', () => {
+    test.use({ colorScheme: 'dark' });
+
+    test('the app still opens light', async ({ page }) => {
+      await page.goto('/dashboard');
+      expect(luminance(await page.$eval('body', (e) => getComputedStyle(e).backgroundColor))).toBeGreaterThan(200);
+      expect(luminance(await page.$eval('body', (e) => getComputedStyle(e).color))).toBeLessThan(60);
+    });
+  });
+
+  // Dark isn't the default any more, but it stays in the stylesheet and must
+  // not rot: forcing it should still invert the surfaces.
+  test('the dark theme still works when asked for', async ({ page }) => {
     await page.goto('/dashboard');
-    const luminance = (color: string) => {
-      const [r, g, b] = color.match(/\d+/g)!.map(Number);
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
     expect(luminance(await page.$eval('body', (e) => getComputedStyle(e).backgroundColor))).toBeLessThan(80);
     expect(luminance(await page.$eval('body', (e) => getComputedStyle(e).color))).toBeGreaterThan(150);
     expect(luminance(await page.$eval('.card, .course-card', (e) => getComputedStyle(e).backgroundColor))).toBeLessThan(90);

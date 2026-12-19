@@ -109,7 +109,13 @@
   --tap: 44px;
 }
 
-/* Dark theme: follows the OS by default, with an explicit override hook. */
+/* The app ships light: index.html sets data-theme="light", which switches off
+   the OS-following block below. This keeps the browser's own controls
+   (scrollbars, date pickers, selects) light to match. */
+:root[data-theme='light'] { color-scheme: light; }
+
+/* Dark theme: follows the OS when no data-theme is set, or forced with
+   data-theme="dark". */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --bg: #0d0d11;
@@ -460,7 +466,29 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .feed-group-head .muted { font-size: 0.82rem; }
 .feed-date-dot { width: 9px; height: 9px; border-radius: 50%; align-self: center; flex: 0 0 auto; }
 
-/* Calendar -----------------------------------------------------------------*/
+/* Calendar -----------------------------------------------------------------
+   Pastel bars on a near-white grid. No shadows, no gradients, nothing inside
+   the grid heavier than weight 500: the restraint is the design. The values
+   are scoped to .calendar so nothing else in the app picks them up. */
+.calendar {
+  --cal-bg: #ffffff;
+  --cal-line: #ededed;
+  --cal-ink: #9aa0a6;        /* weekday names, date numbers, "+N more" */
+  --cal-ink-other: #c8ccd0;  /* days that belong to the previous/next month */
+  --cal-today: #4772fa;
+  --cal-pill-h: 19px;
+}
+/* Dark mode isn't the target, but it shouldn't show a white slab either. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .calendar {
+    --cal-bg: var(--surface); --cal-line: var(--line);
+    --cal-ink: var(--ink-faint); --cal-ink-other: var(--surface-3);
+  }
+}
+:root[data-theme='dark'] .calendar {
+  --cal-bg: var(--surface); --cal-line: var(--line);
+  --cal-ink: var(--ink-faint); --cal-ink-other: var(--surface-3);
+}
 .calendar-head {
   display: flex; align-items: center; justify-content: space-between;
   gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-3);
@@ -470,58 +498,69 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   /* minmax(0, 1fr), not 1fr: a bare 1fr track refuses to shrink below its
      content, so one long assignment title widened Monday and pushed Friday and
      Saturday off the right edge. */
-  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px;
-  background: var(--line); border: 1px solid var(--line);
-  border-radius: var(--radius); overflow: hidden;
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: var(--cal-bg); border-radius: var(--radius); overflow: hidden;
 }
 .calendar-weekday {
-  background: var(--surface-2); color: var(--ink-soft); font-size: var(--text-xs); font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.04em; padding: var(--space-2); text-align: center;
+  color: var(--cal-ink); font-size: 11px; font-weight: 400;
+  padding: var(--space-2) 0; text-align: center;
 }
+/* Hairlines only: each cell draws its top and left edge, and the first column
+   drops the left one so the grid has no outer frame. */
 .calendar-cell {
-  background: var(--surface); min-height: 92px; padding: 0.35rem;
-  display: flex; flex-direction: column; gap: var(--space-1);
+  min-height: 110px; padding: 0 4px 4px;
+  border-top: 1px solid var(--cal-line); border-left: 1px solid var(--cal-line);
+  display: flex; flex-direction: column;
 }
-.calendar-cell.muted-cell { background: color-mix(in srgb, var(--surface) 70%, var(--bg)); }
-.calendar-cell.muted-cell .calendar-date { opacity: 0.55; }
-.calendar-cell.today { background: var(--brand-soft); }
-.calendar-date { font-size: var(--text-xs); font-weight: 600; color: var(--ink-soft); }
-.calendar-cell.today .calendar-date { color: var(--brand); }
-.calendar-cell-head { display: flex; align-items: center; justify-content: space-between; }
-.calendar-items { display: flex; flex-direction: column; gap: 0.2rem; }
+.calendar-cell:nth-child(7n + 1) { border-left: 0; }
+.calendar-cell-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 4px 0;
+}
+.calendar-date {
+  display: inline-flex; align-items: center; height: 20px; min-width: 20px;
+  padding-left: 2px; font-size: 11px; font-weight: 400; color: var(--cal-ink);
+}
+.calendar-cell.muted-cell .calendar-date { color: var(--cal-ink-other); }
+/* Today is the only thing in the grid with a filled colour of its own. */
+.calendar-cell.today .calendar-date {
+  justify-content: center; padding: 0; border-radius: 50%;
+  background: var(--cal-today); color: #fff; font-weight: 500;
+}
+.calendar-items { display: flex; flex-direction: column; gap: 4px; }
+/* Past days fade back, pills and all. Dimming the past is what makes the
+   current week come forward, without adding a highlight to anything. The
+   children fade rather than the cell, so the hairlines stay even. */
+.calendar-cell.is-past > * { opacity: 0.55; }
 
-/* Assignments read as solid chips with a subject dot; personal events are
-   outlined and carry an icon — so the two never rely on hue alone. */
+/* An assignment is one filled bar: the pastel carries the subject, the text is
+   a deeper tone of the same hue. No border, no dot. A personal event stays
+   outlined with an icon, so the two kinds never rely on hue alone. */
 .calendar-item {
-  display: flex; align-items: center; gap: 0.25rem;
-  font-size: var(--text-xs); text-align: left; padding: 0.25rem 0.35rem;
-  border-radius: 6px; border: 1px solid transparent; color: var(--ink);
-  min-height: 26px; width: 100%; overflow: hidden;
+  display: flex; align-items: center; gap: 4px;
+  width: 100%; height: var(--cal-pill-h); padding: 0 6px; overflow: hidden;
+  border: 0; border-radius: 4px; text-align: left;
+  font-size: 11px; font-weight: 500; line-height: var(--cal-pill-h);
 }
-.calendar-item:hover { filter: brightness(0.97); }
 .calendar-item-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.calendar-item-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
-/* Both take their hue from --subject. How far the fill is knocked back, and how
-   much softer the dashed outline sits, are tuning decisions — they belong next
-   to the rest of the tuning rather than in the middle of a map() in JSX. */
-.calendar-item.is-assignment {
-  border-color: var(--subject);
-  background: color-mix(in srgb, var(--subject) 12%, transparent);
-}
+.calendar-item.is-assignment { background: var(--pill-bg); color: var(--pill-ink); }
+.calendar-item.is-assignment:hover { background: color-mix(in srgb, var(--pill-bg) 96%, #000); }
 .calendar-item.is-event {
-  background: var(--surface); border-style: dashed;
-  border-color: color-mix(in srgb, var(--subject) 53%, transparent);
+  background: transparent; color: var(--ink-soft);
+  border: 1px dashed color-mix(in srgb, var(--subject) 55%, transparent);
 }
+.calendar-item.is-event .icon { color: var(--subject); }
+.calendar-item.is-event:hover { background: color-mix(in srgb, var(--subject) 6%, transparent); }
 .calendar-more {
-  font-size: var(--text-xs); color: var(--ink-soft); padding: 0.2rem;
-  text-align: left; text-decoration: underline; min-height: 24px;
+  height: var(--cal-pill-h); padding: 0 6px; text-align: left;
+  font-size: 11px; font-weight: 400; color: var(--cal-ink);
 }
-.calendar-more:hover { color: var(--brand); }
+.calendar-more:hover { color: var(--ink-soft); }
 .calendar-caption { margin-top: var(--space-2); }
 
 .calendar-add {
-  width: 22px; height: 22px; line-height: 1; border-radius: 6px; font-size: var(--text-base);
-  color: var(--ink-soft); background: transparent; opacity: 0; transition: opacity 0.12s ease;
+  width: 20px; height: 20px; line-height: 1; border-radius: 50%; font-size: var(--text-sm);
+  color: var(--cal-ink); background: transparent; opacity: 0; transition: opacity 0.12s ease;
 }
 .calendar-cell:hover .calendar-add,
 .calendar-add:focus-visible { opacity: 1; }
@@ -530,6 +569,39 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 @media (hover: none) {
   .calendar-add { opacity: 0.55; }
 }
+
+/* Phone calendar: a compact grid of dates with up to three dots each, and the
+   chosen day's items listed underneath. Each day is a button, so the whole
+   square is the tap target. */
+.calendar-grid.is-compact .calendar-weekday { padding: 6px 0; }
+.calendar-grid.is-compact .calendar-cell {
+  min-height: 52px; padding: 6px 0; gap: 5px; border-left: 0;
+  align-items: center; background: transparent; font: inherit; cursor: pointer;
+}
+.calendar-grid.is-compact .calendar-date {
+  justify-content: center; width: 26px; height: 26px; padding: 0;
+  border-radius: 50%; font-size: 12px;
+}
+.calendar-grid.is-compact .is-selected:not(.today) .calendar-date {
+  background: #ecedf0; color: var(--ink); font-weight: 500;
+}
+.calendar-dots { display: flex; gap: 3px; height: 5px; }
+.calendar-dot { width: 5px; height: 5px; border-radius: 50%; }
+
+.calendar-day { margin-top: var(--space-4); }
+.calendar-day-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-2); margin-bottom: var(--space-2);
+}
+.calendar-day-head h3 { margin: 0; font-size: var(--text-base); }
+.calendar-day-list { display: flex; flex-direction: column; gap: 6px; }
+.calendar-item.is-row {
+  height: auto; min-height: 48px; padding: 8px 12px; gap: 10px;
+  border-radius: 8px; font-size: var(--text-sm); line-height: 1.3;
+}
+.calendar-item-text { display: flex; flex-direction: column; min-width: 0; }
+.calendar-item-sub { font-size: 11px; font-weight: 400; opacity: 0.8; }
+.calendar-day-empty { margin: 0; padding: var(--space-3) 0; color: var(--cal-ink); font-size: var(--text-sm); }
 
 /* Calendar course legend / filter */
 .cal-legend { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }
@@ -961,8 +1033,6 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 
   /* Comfortable tap targets everywhere a finger lands. */
   .btn.small, .legend-chip, .toggle { min-height: var(--tap); padding-block: 0.6rem; }
-  .calendar-item { min-height: 30px; padding: 0.35rem; }
-  .calendar-add { width: 28px; height: 28px; }
 
   /* The nav rail becomes a bottom tab bar. */
   .rail-layout { flex-direction: column; }

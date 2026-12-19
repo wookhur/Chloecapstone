@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   MONTH_NAMES,
   WEEKDAY_NAMES,
   monthGrid,
   parseISO,
+  today as todayISO,
+  toISODate,
+  type CalendarCell,
 } from '../lib/dates';
-import { accent, subjectColor } from '../lib/subjectColor';
+import { accent } from '../lib/subjectColor';
+import { pastelVars, subjectPastel } from '../lib/subjectPastel';
 import {
   CALENDAR_CATEGORIES,
   type Assignment,
@@ -24,9 +28,12 @@ interface Props {
   onAddOnDate?: (iso: string) => void;
 }
 
-/** How many of each kind a day cell shows before collapsing behind "+N more". */
-const MAX_ASSIGNMENTS = 2;
-const MAX_EVENTS = 3;
+/** How many items a day cell shows before collapsing the rest behind "+N more". */
+const MAX_ITEMS = 4;
+/** How many coloured dots a day shows on the phone grid. */
+const MAX_DOTS = 3;
+/** Same width as the phone breakpoint in styles.css. */
+const PHONE = '(max-width: 640px)';
 
 const categoryStyle = (cat: CalendarEvent['category']) =>
   CALENDAR_CATEGORIES.find((c) => c.key === cat) ?? CALENDAR_CATEGORIES[0];
@@ -38,7 +45,28 @@ const longDate = (iso: string) =>
     day: 'numeric',
   });
 
-/** A month calendar that shows assignments due and hand-added events per day. */
+/** True while the window matches a media query, updated as it is resized. */
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = () => setMatches(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [query]);
+  return matches;
+}
+
+/**
+ * A month calendar of assignments due and hand-added events.
+ *
+ * Two layouts over the same data. On a desktop each day lists its items as
+ * pastel bars. A phone is too narrow for that (a 50px column fits about one
+ * letter of a title), so it gets the pattern phone calendars use: a compact
+ * grid where each day shows up to three coloured dots, and tapping a day lists
+ * everything on it underneath. Only one layout is rendered at a time.
+ */
 export default function Calendar({
   assignments,
   events,
@@ -50,8 +78,11 @@ export default function Calendar({
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
-  /** Day whose full item list is expanded (set by clicking "+N more"). */
+  /** Desktop: the day whose full item list is expanded (by clicking "+N more"). */
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
+  /** Phone: the day whose items are listed under the grid. */
+  const [selectedDay, setSelectedDay] = useState(todayISO());
+  const isPhone = useMediaQuery(PHONE);
 
   const cells = monthGrid(year, month);
 
@@ -67,19 +98,34 @@ export default function Calendar({
     list.push(e);
     eventsByDay.set(e.date, list);
   }
+  const day = (iso: string) => ({
+    assignments: assignmentsByDay.get(iso) ?? [],
+    events: eventsByDay.get(iso) ?? [],
+  });
 
   const step = (delta: number) => {
     const d = new Date(year, month + delta, 1);
     setYear(d.getFullYear());
     setMonth(d.getMonth());
     setExpandedDay(null);
+    // Land on today if it's in the new month, otherwise on the 1st.
+    const backToThisMonth =
+      d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth();
+    setSelectedDay(backToThisMonth ? todayISO() : toISODate(d));
   };
 
   const goToday = () => {
     setYear(today.getFullYear());
     setMonth(today.getMonth());
     setExpandedDay(null);
+    setSelectedDay(todayISO());
   };
+
+  const cellClass = (cell: CalendarCell) =>
+    'calendar-cell' +
+    (cell.inMonth ? '' : ' muted-cell') +
+    (cell.isToday ? ' today' : '') +
+    (cell.isPast ? ' is-past' : '');
 
   return (
     <div className="calendar">
@@ -92,104 +138,226 @@ export default function Calendar({
         <button className="btn ghost small" onClick={() => step(1)}>Next ›</button>
       </div>
 
-      <div className="calendar-grid">
-        {WEEKDAY_NAMES.map((w) => (
-          <div className="calendar-weekday" key={w}>{w}</div>
-        ))}
-        {cells.map((cell) => {
-          const dayAssignments = assignmentsByDay.get(cell.iso) ?? [];
-          const dayEvents = eventsByDay.get(cell.iso) ?? [];
-          const expanded = expandedDay === cell.iso;
-          // Each list has its own cap, so count what is actually rendered.
-          const shownAssignments = expanded
-            ? dayAssignments
-            : dayAssignments.slice(0, MAX_ASSIGNMENTS);
-          const shownEvents = expanded ? dayEvents : dayEvents.slice(0, MAX_EVENTS);
-          const hidden =
-            dayAssignments.length +
-            dayEvents.length -
-            shownAssignments.length -
-            shownEvents.length;
+      {isPhone ? (
+        <>
+          <div className="calendar-grid is-compact">
+            {WEEKDAY_NAMES.map((w) => (
+              <div className="calendar-weekday" key={w}>{w}</div>
+            ))}
+            {cells.map((cell) => {
+              const { assignments: as, events: es } = day(cell.iso);
+              const count = as.length + es.length;
+              // Assignments first, then events, the same order as the list below.
+              const dots = [
+                ...as.map((a) => ({
+                  key: a.id,
+                  color: subjectPastel(classById(a.class_id)?.subject).text,
+                })),
+                ...es.map((e) => ({ key: e.id, color: categoryStyle(e.category).color })),
+              ].slice(0, MAX_DOTS);
+              const selected = cell.iso === selectedDay;
+              return (
+                <button
+                  key={cell.iso}
+                  className={cellClass(cell) + (selected ? ' is-selected' : '')}
+                  aria-pressed={selected}
+                  aria-label={`${longDate(cell.iso)}, ${count === 0 ? 'nothing due' : `${count} item${count === 1 ? '' : 's'}`}`}
+                  onClick={() => setSelectedDay(cell.iso)}
+                >
+                  <span className="calendar-date">{cell.date.getDate()}</span>
+                  <span className="calendar-dots" aria-hidden="true">
+                    {dots.map((d) => (
+                      <span key={d.key} className="calendar-dot" style={{ background: d.color }} />
+                    ))}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-          return (
-            <div
-              key={cell.iso}
-              className={`calendar-cell${cell.inMonth ? '' : ' muted-cell'}${cell.isToday ? ' today' : ''}`}
-            >
-              <div className="calendar-cell-head">
-                <span className="calendar-date">{cell.date.getDate()}</span>
-                {onAddOnDate && cell.inMonth && (
-                  <button
-                    className="calendar-add"
-                    title={`Add an event on ${longDate(cell.iso)}`}
-                    aria-label={`Add an event on ${longDate(cell.iso)}`}
-                    onClick={() => onAddOnDate(cell.iso)}
-                  >
-                    +
-                  </button>
-                )}
-              </div>
-              <div className="calendar-items">
-                {shownAssignments.map((a) => {
-                  const cls = classById(a.class_id);
-                  const color = cls ? subjectColor(cls.subject) : '#6f655b';
-                  return (
-                    <button
-                      key={a.id}
-                      // Assignments read as solid chips; personal events are outlined.
-                      className="calendar-item is-assignment"
-                      style={accent(color)}
-                      title={`Assignment · ${a.title}${cls ? ' · ' + cls.name : ''}`}
-                      onClick={() => onSelectAssignment?.(a)}
-                    >
-                      <span className="calendar-item-dot" style={{ background: color }} />
-                      <span className="calendar-item-label">{a.title}</span>
-                    </button>
-                  );
-                })}
-                {shownEvents.map((e) => {
-                  const s = categoryStyle(e.category);
-                  return (
-                    <button
-                      key={e.id}
-                      className="calendar-item is-event"
-                      style={accent(s.color)}
-                      title={`${s.label} · ${e.title}`}
-                      onClick={() => onSelectEvent?.(e)}
-                    >
-                      <Icon name={s.icon as IconName} size="0.85em" />
-                      <span className="calendar-item-label">{e.title}</span>
-                    </button>
-                  );
-                })}
-                {hidden > 0 && (
-                  <button
-                    className="calendar-more"
-                    aria-label={`Show ${hidden} more item${hidden === 1 ? '' : 's'} on ${longDate(cell.iso)}`}
-                    onClick={() => setExpandedDay(cell.iso)}
-                  >
-                    +{hidden} more
-                  </button>
-                )}
-                {expanded && (
-                  <button
-                    className="calendar-more"
-                    aria-label={`Collapse ${longDate(cell.iso)}`}
-                    onClick={() => setExpandedDay(null)}
-                  >
-                    Show less
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
+          <DayList
+            iso={selectedDay}
+            assignments={day(selectedDay).assignments}
+            events={day(selectedDay).events}
+            classById={classById}
+            onSelectAssignment={onSelectAssignment}
+            onSelectEvent={onSelectEvent}
+            onAddOnDate={onAddOnDate}
+          />
+        </>
+      ) : (
+        <>
+          <div className="calendar-grid">
+            {WEEKDAY_NAMES.map((w) => (
+              <div className="calendar-weekday" key={w}>{w}</div>
+            ))}
+            {cells.map((cell) => {
+              const { assignments: dayAssignments, events: dayEvents } = day(cell.iso);
+              const expanded = expandedDay === cell.iso;
+              // One shared cap across both kinds. Assignments come first, so homework
+              // is never the thing hidden behind "+N more" to make room for an event.
+              const room = expanded ? Infinity : MAX_ITEMS;
+              const shownAssignments = dayAssignments.slice(0, room);
+              const shownEvents = dayEvents.slice(0, Math.max(0, room - shownAssignments.length));
+              const hidden =
+                dayAssignments.length +
+                dayEvents.length -
+                shownAssignments.length -
+                shownEvents.length;
+
+              return (
+                <div key={cell.iso} className={cellClass(cell)}>
+                  <div className="calendar-cell-head">
+                    <span className="calendar-date">{cell.date.getDate()}</span>
+                    {onAddOnDate && cell.inMonth && (
+                      <button
+                        className="calendar-add"
+                        title={`Add an event on ${longDate(cell.iso)}`}
+                        aria-label={`Add an event on ${longDate(cell.iso)}`}
+                        onClick={() => onAddOnDate(cell.iso)}
+                      >
+                        +
+                      </button>
+                    )}
+                  </div>
+                  <div className="calendar-items">
+                    {shownAssignments.map((a) => {
+                      const cls = classById(a.class_id);
+                      return (
+                        <button
+                          key={a.id}
+                          // Assignments are filled pastel bars; personal events are outlined.
+                          className="calendar-item is-assignment"
+                          style={pastelVars(cls?.subject)}
+                          title={`Assignment · ${a.title}${cls ? ' · ' + cls.name : ''}`}
+                          onClick={() => onSelectAssignment?.(a)}
+                        >
+                          <span className="calendar-item-label">{a.title}</span>
+                        </button>
+                      );
+                    })}
+                    {shownEvents.map((e) => {
+                      const s = categoryStyle(e.category);
+                      return (
+                        <button
+                          key={e.id}
+                          className="calendar-item is-event"
+                          style={accent(s.color)}
+                          title={`${s.label} · ${e.title}`}
+                          onClick={() => onSelectEvent?.(e)}
+                        >
+                          <Icon name={s.icon as IconName} size="0.85em" />
+                          <span className="calendar-item-label">{e.title}</span>
+                        </button>
+                      );
+                    })}
+                    {hidden > 0 && (
+                      <button
+                        className="calendar-more"
+                        aria-label={`Show ${hidden} more item${hidden === 1 ? '' : 's'} on ${longDate(cell.iso)}`}
+                        onClick={() => setExpandedDay(cell.iso)}
+                      >
+                        +{hidden} more
+                      </button>
+                    )}
+                    {expanded && (
+                      <button
+                        className="calendar-more"
+                        aria-label={`Collapse ${longDate(cell.iso)}`}
+                        onClick={() => setExpandedDay(null)}
+                      >
+                        Show less
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="meta calendar-caption">
+            Filled bars are course assignments; outlined ones with an icon are events you
+            added. Use the <strong>+</strong> on any day to add one.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Phone only: everything on one day, as full-width rows under the grid. */
+function DayList({
+  iso,
+  assignments,
+  events,
+  classById,
+  onSelectAssignment,
+  onSelectEvent,
+  onAddOnDate,
+}: {
+  iso: string;
+  assignments: Assignment[];
+  events: CalendarEvent[];
+  classById: (id: string) => ClassInfo | undefined;
+  onSelectAssignment?: (a: Assignment) => void;
+  onSelectEvent?: (e: CalendarEvent) => void;
+  onAddOnDate?: (iso: string) => void;
+}) {
+  const empty = assignments.length === 0 && events.length === 0;
+  return (
+    <section className="calendar-day" aria-live="polite">
+      <div className="calendar-day-head">
+        <h3>{longDate(iso)}</h3>
+        {onAddOnDate && (
+          <button
+            className="btn ghost small"
+            aria-label={`Add an event on ${longDate(iso)}`}
+            onClick={() => onAddOnDate(iso)}
+          >
+            + Add
+          </button>
+        )}
       </div>
 
-      <p className="meta calendar-caption">
-        Solid chips with a dot are course assignments; outlined chips with an icon are
-        events you added. Use the <strong>+</strong> on any day to add one.
-      </p>
-    </div>
+      {empty ? (
+        <p className="calendar-day-empty">Nothing due.</p>
+      ) : (
+        <div className="calendar-day-list">
+          {assignments.map((a) => {
+            const cls = classById(a.class_id);
+            return (
+              <button
+                key={a.id}
+                className="calendar-item is-assignment is-row"
+                style={pastelVars(cls?.subject)}
+                onClick={() => onSelectAssignment?.(a)}
+              >
+                <span className="calendar-item-text">
+                  <span className="calendar-item-label">{a.title}</span>
+                  {cls && <span className="calendar-item-sub">{cls.name}</span>}
+                </span>
+              </button>
+            );
+          })}
+          {events.map((e) => {
+            const s = categoryStyle(e.category);
+            return (
+              <button
+                key={e.id}
+                className="calendar-item is-event is-row"
+                style={accent(s.color)}
+                onClick={() => onSelectEvent?.(e)}
+              >
+                <Icon name={s.icon as IconName} size="1em" />
+                <span className="calendar-item-text">
+                  <span className="calendar-item-label">{e.title}</span>
+                  <span className="calendar-item-sub">{s.label}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }
