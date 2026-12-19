@@ -167,3 +167,72 @@ Needs a schema change, and a line in the product stating plainly that it shares
 
 This is the only reason to build this app rather than tell students to buy
 TickTick.
+
+---
+
+# PHASE 2b — fix what Phase 2 got wrong on phones (build this next)
+
+Seen at 390×844 on the `phase-2-one-app` branch. Three problems, all on phones;
+desktop stays as it is.
+
+## 1. The loudest thing on screen is the least important action
+
+`+ Add event` is a black filled button — darker than the month heading, darker
+than today's blue circle. Opening a homework calendar, the eye lands first on a
+button for adding a personal event.
+
+It is also redundant: the day list below the grid **already has its own `+ Add`**
+for the selected day, which is the better place anyway because it knows which
+day you mean.
+
+On phones:
+
+- Remove `+ Add event` and Export from the row above the grid entirely.
+- Put Export on the month row as an icon button, after the `‹ ›` arrows.
+- Adding events happens through the day list's existing `+ Add`.
+
+That leaves the course chips alone on their own full-width row, which also fixes
+the second problem.
+
+## 2. The chip row reads as broken rather than scrollable
+
+With two buttons crowded against it, only one and a half chips are visible and
+nothing signals that the row scrolls. Once the buttons move (above), the chips
+get the full width and the cut-off chip at the right edge reads as "more this
+way", which is the standard affordance.
+
+## 3. Overdue work is invisible on a phone
+
+Phase 2 gave overdue assignments a 2px red left edge. A phone shows dots, not
+bars, so the fix never reaches it — at 5px the overdue dot is indistinguishable
+from any other.
+
+Fix: **when a day has overdue, unfinished work, its date number turns `#C0392F`
+at weight 500.** The dot stays as it is. A coloured numeral is readable at a
+glance; a 5px dot is not.
+
+Today's blue circle wins if a day is somehow both.
+
+## 4. The grid says little and takes two thirds of the screen
+
+42 cells of mostly-empty space get ~340px, while the day list — the only part
+that says what is actually due — gets about 80px and is clipped by the tab bar.
+On a phone that is backwards: the list is the content, the grid is the index.
+
+Target: **at 390×844, at least two day-list rows are fully visible without
+scrolling.** Find the budget however works best — a shorter cell (52px is
+generous), tighter gaps above the grid. Don't shrink tap targets below 44px, and
+don't drop a week from the grid.
+
+Judge it with the demo banner present, as the current screenshots do; that is the
+worst case and production has no banner.
+
+## Done when
+
+- No filled dark button above the grid on a phone
+- Chips have the row to themselves and visibly scroll
+- A day with overdue work shows a red date number
+- Two day-list rows are visible at 390×844 without scrolling
+- Desktop is unchanged — check a 1440 screenshot
+- Tests pass with the flag off and on; add a test for the red date number
+- Committed to `phase-2-one-app`, still not deployed
