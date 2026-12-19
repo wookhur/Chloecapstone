@@ -9,7 +9,7 @@ import { accent, subjectColor } from '../lib/subjectColor';
 import { displayName } from '../lib/names';
 import { buildICS, downloadICS } from '../lib/ical';
 import { parseQuickAdd, quickTitle } from '../lib/quickAdd';
-import { studentPoster } from '../lib/classPosts';
+import { othersConfirmed, studentPoster } from '../lib/classPosts';
 import {
   NIGHT_BEFORE_HOUR,
   disableNotifications,
@@ -27,7 +27,7 @@ import {
 import Icon, { type IconName } from '../components/Icon';
 
 export default function CalendarPage() {
-  const { currentUser, assignments, calendarEvents, classById, profileById, myClassIds, refresh, isDone, classPostingAvailable } = useApp();
+  const { currentUser, assignments, calendarEvents, classById, profileById, myClassIds, refresh, isDone, classPostingAvailable, confirmations } = useApp();
   const [selected, setSelected] = useState<Assignment | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -198,9 +198,14 @@ export default function CalendarPage() {
         onAddOnDate={openQuickAdd}
         // Only students tick work off, so only they can have anything overdue.
         isDone={currentUser.role === 'student' ? isDone : undefined}
-        postedBy={(a) => {
+        postLabel={(a) => {
           const poster = studentPoster(a, profileById);
-          return poster ? (poster.id === currentUser.id ? 'you' : displayName(poster)) : null;
+          if (!poster) return null;
+          const from = `from ${poster.id === currentUser.id ? 'you' : displayName(poster)}`;
+          // Quietly: information, not an alarm.
+          return classPostingAvailable && othersConfirmed(a.id, confirmations) === 0
+            ? `${from}, unconfirmed`
+            : from;
         }}
         toolbar={toolbar}
         onExport={exportCalendar}

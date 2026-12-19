@@ -35,11 +35,11 @@ interface Props {
    */
   isDone?: (assignmentId: string) => boolean;
   /**
-   * The classmate who posted an assignment for the class, or null for a
-   * teacher's. Shown with the item so nothing is posted under a name nobody
-   * can see.
+   * For an assignment a classmate posted for the class, a few words on who
+   * posted it and whether anyone has confirmed it ("from Leo, unconfirmed");
+   * null for a teacher's. Nothing is posted under a name nobody can see.
    */
-  postedBy?: (a: Assignment) => string | null;
+  postLabel?: (a: Assignment) => string | null;
   /**
    * The page's own controls (filters, actions), placed between the month row
    * and the grid. Given the Month / Week switch on a phone, where the month
@@ -141,7 +141,7 @@ export default function Calendar({
   onSelectEvent,
   onAddOnDate,
   isDone,
-  postedBy,
+  postLabel,
   toolbar,
   onExport,
 }: Props) {
@@ -297,7 +297,7 @@ export default function Calendar({
               onSelectEvent={onSelectEvent}
               onAddOnDate={onAddOnDate}
               isDone={isDone}
-              postedBy={postedBy}
+              postLabel={postLabel}
               inWeek
             />
           ))}
@@ -352,7 +352,7 @@ export default function Calendar({
             onSelectEvent={onSelectEvent}
             onAddOnDate={onAddOnDate}
             isDone={isDone}
-            postedBy={postedBy}
+            postLabel={postLabel}
           />
         </>
       ) : (
@@ -402,7 +402,7 @@ export default function Calendar({
                           className={'calendar-item is-assignment' + state.className}
                           style={pastelVars(cls?.subject)}
                           // Overdue is said in words too, not only by the red edge.
-                          title={`${state.overdue ? 'Overdue' : state.done ? 'Done' : 'Assignment'} · ${a.title}${cls ? ' · ' + cls.name : ''}${postedBy?.(a) ? ' · posted by ' + postedBy(a) : ''}`}
+                          title={`${state.overdue ? 'Overdue' : state.done ? 'Done' : 'Assignment'} · ${a.title}${cls ? ' · ' + cls.name : ''}${postLabel?.(a) ? ' · ' + postLabel(a) : ''}`}
                           onClick={() => onSelectAssignment?.(a)}
                         >
                           <span className="calendar-item-label">{a.title}</span>
@@ -467,7 +467,7 @@ function DayList({
   onSelectEvent,
   onAddOnDate,
   isDone,
-  postedBy,
+  postLabel,
   inWeek = false,
 }: {
   iso: string;
@@ -478,7 +478,7 @@ function DayList({
   onSelectEvent?: (e: CalendarEvent) => void;
   onAddOnDate?: (iso: string) => void;
   isDone?: (assignmentId: string) => boolean;
-  postedBy?: (a: Assignment) => string | null;
+  postLabel?: (a: Assignment) => string | null;
   /** One of seven in the phone's week list, rather than the day under the grid. */
   inWeek?: boolean;
 }) {
@@ -523,7 +523,7 @@ function DayList({
                 <span className="calendar-item-text">
                   <span className="calendar-item-label">{a.title}</span>
                   <span className="calendar-item-sub">
-                    {[cls?.name, postedBy?.(a) && `from ${postedBy(a)}`, state.overdue && 'Overdue', state.done && 'Done']
+                    {[cls?.name, postLabel?.(a), state.overdue && 'Overdue', state.done && 'Done']
                       .filter(Boolean)
                       .join(' · ')}
                   </span>

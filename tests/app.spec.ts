@@ -244,6 +244,51 @@ test.describe('calendar', () => {
     await expect(page.locator('.calendar-item', { hasText: 'worksheet 4.5' })).toHaveCount(0);
   });
 
+  test('a class post shows who posted it and how many have it, and classmates can confirm', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    // Leo posted this for Algebra II; Zoe has confirmed it. Leo counts too.
+    await page.click('.calendar-item.is-assignment:has-text("Bring graph paper")');
+    const card = page.locator('.section:has-text("Selected assignment")');
+    await expect(card.locator('.class-post-by')).toHaveText(/Posted for the class by Leo Fontaine · 2 classmates confirmed/);
+
+    const confirm = card.getByRole('checkbox', { name: 'I have this too' });
+    await confirm.check();
+    await expect(card.locator('.class-post-count')).toHaveText('3 classmates confirmed');
+    await confirm.uncheck();
+    await expect(card.locator('.class-post-count')).toHaveText('2 classmates confirmed');
+
+    // The poster has nothing to confirm.
+    await signInAs(page, USERS.leo);
+    await page.click('.calendar-item.is-assignment:has-text("Bring graph paper")');
+    await expect(card.locator('.class-post-by')).toContainText('Posted for the class by you');
+    await expect(card.getByRole('checkbox', { name: 'I have this too' })).toHaveCount(0);
+
+    // A teacher's assignment has nothing to corroborate.
+    await page.click('.calendar-item.is-assignment:has-text("Unit 4 quiz")');
+    await expect(card.locator('.class-post')).toHaveCount(0);
+  });
+
+  test('a fresh class post is marked unconfirmed until a classmate confirms it', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const box = page.locator('.quick-add');
+    await box.locator('input[aria-label="Add to your calendar"]').fill('Math ruler and compass tomorrow');
+    await box.getByRole('button', { name: 'My class' }).click();
+    await box.getByRole('button', { name: 'Post', exact: true }).click();
+
+    const item = page.locator('.calendar-item.is-assignment', { hasText: 'ruler and compass' });
+    await expect(item).toHaveAttribute('title', /from you, unconfirmed/);
+    await item.click();
+    await expect(page.locator('.class-post-count')).toHaveText('Unconfirmed');
+
+    await signInAs(page, USERS.zoe);
+    await item.click();
+    await page.getByRole('checkbox', { name: 'I have this too' }).check();
+    await expect(page.locator('.class-post-count')).toHaveText('2 classmates confirmed');
+    await expect(item).toHaveAttribute('title', /from Mina Kim$/);
+  });
+
   test('My class is unavailable without one of your courses, and says why', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);
