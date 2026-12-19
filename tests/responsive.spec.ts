@@ -67,6 +67,17 @@ test.describe('phone layout', () => {
     await expect(page.locator('.calendar-day')).not.toContainText('Quadratics worksheet');
   });
 
+  test('the calendar opens with its first week on screen', async ({ page }) => {
+    await page.goto('/calendar');
+    // Everything above the grid was trimmed for this: a calendar that opens
+    // without showing a calendar. The first week must end above the tab bar.
+    const firstRowBottom = await page.$eval('.calendar-cell', (e) => e.getBoundingClientRect().bottom);
+    const tabBarTop = await page.$eval('.global-rail', (e) => e.getBoundingClientRect().top);
+    expect(firstRowBottom).toBeLessThan(tabBarTop);
+    // Course chips stay on one row and scroll sideways rather than wrapping.
+    expect(await page.$eval('.cal-legend', (e) => getComputedStyle(e).flexWrap)).toBe('nowrap');
+  });
+
   test('the nav rail becomes a bottom bar and content clears it', async ({ page }) => {
     await page.goto('/dashboard');
     expect(await page.$eval('.global-rail', (e) => getComputedStyle(e).position)).toBe('fixed');

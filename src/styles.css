@@ -571,6 +571,12 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   .calendar-add { opacity: 0.55; }
 }
 
+.calendar-head.is-compact { flex-wrap: nowrap; margin-bottom: var(--space-2); }
+.calendar-head.is-compact h2 { font-size: var(--text-md); white-space: nowrap; }
+.calendar-nav { display: flex; align-items: center; gap: 2px; }
+.calendar-nav .btn { min-width: var(--tap); justify-content: center; }
+.calendar-arrow { padding-inline: 0; }
+
 /* Phone calendar: a compact grid of dates with up to three dots each, and the
    chosen day's items listed underneath. Each day is a button, so the whole
    square is the tap target. */
@@ -1018,12 +1024,25 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   /* A flex item won't shrink below its content unless min-width is cleared, so
      without this the segmented track pushes the whole page sideways instead of
      scrolling inside itself. */
-  .toolbar .toggle-group {
+  .toolbar .toggle-group,
+  .calendar-page .cal-legend {
     flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch;
     min-width: 0; max-width: 100%; scrollbar-width: none;
   }
-  .toolbar .toggle-group::-webkit-scrollbar { display: none; }
-  .toolbar .toggle { flex: 0 0 auto; min-height: var(--tap); }
+  .toolbar .toggle-group::-webkit-scrollbar,
+  .calendar-page .cal-legend::-webkit-scrollbar { display: none; }
+  .toolbar .toggle,
+  .calendar-page .legend-chip { flex: 0 0 auto; min-height: var(--tap); }
+
+  /* Calendar page: everything above the grid is trimmed so the first week
+     shows without scrolling on a phone. */
+  .calendar-page .page-head { margin-bottom: var(--space-3); }
+  .calendar-page .page-head h1 { margin: 0; }
+  .calendar-page .page-head p { display: none; }
+  .calendar-page .page-head .row-between { align-items: center; flex-wrap: nowrap; }
+  .calendar-page .cal-legend { margin-bottom: var(--space-2); }
+  .btn.calendar-export { background: transparent; border-color: transparent; min-width: var(--tap); justify-content: center; }
+  .calendar-export-label { display: none; }
   .toolbar .select { width: 100%; }
 
   .disc-toolbar { flex-direction: column; align-items: stretch; }
