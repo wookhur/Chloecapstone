@@ -8,6 +8,7 @@ import {
   inTimeframe,
   parseISO,
   type Timeframe,
+  DATE_LOCALE,
 } from '../lib/dates';
 import { subjectColor } from '../lib/subjectColor';
 import Icon from '../components/Icon';
@@ -157,7 +158,7 @@ export default function Feed() {
                 />
                 <strong>{dueLabel(date)}</strong>
                 <span className="muted">
-                  {parseISO(date).toLocaleDateString(undefined, {
+                  {parseISO(date).toLocaleDateString(DATE_LOCALE, {
                     weekday: 'long',
                     month: 'short',
                     day: 'numeric',

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import * as repo from '../../lib/repository';
-import { WEEKDAY_LABELS, parseISO, today, weeklyDates } from '../../lib/dates';
+import { DATE_LOCALE, WEEKDAY_LABELS, parseISO, today, weeklyDates } from '../../lib/dates';
 import { displayName } from '../../lib/names';
 import EmptyState from '../../components/EmptyState';
 
@@ -140,7 +140,7 @@ export default function Availability({ counselorId }: { counselorId: string }) {
               <li key={s.id} className={`list-row ${s.booked_by ? 'is-done' : ''}`}>
                 <div>
                   <strong>
-                    {parseISO(s.date).toLocaleDateString(undefined, {
+                    {parseISO(s.date).toLocaleDateString(DATE_LOCALE, {
                       weekday: 'short',
                       month: 'short',
                       day: 'numeric',

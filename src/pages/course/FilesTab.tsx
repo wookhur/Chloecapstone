@@ -14,6 +14,7 @@ import {
   uploadFile,
   uploadProblem,
 } from '../../lib/storage';
+import { DATE_LOCALE } from '../../lib/dates';
 
 const FILE_ICONS: [RegExp, IconName][] = [
   [/\.pdf$/i, 'file'],
@@ -157,7 +158,7 @@ export default function FilesTab({ cls }: { cls: ClassInfo }) {
                 <td>{formatSize(f.size_kb)}</td>
                 <td>{displayName(profileById(f.uploaded_by))}</td>
                 <td>
-                  {new Date(f.created_at).toLocaleDateString(undefined, {
+                  {new Date(f.created_at).toLocaleDateString(DATE_LOCALE, {
                     month: 'short',
                     day: 'numeric',
                   })}

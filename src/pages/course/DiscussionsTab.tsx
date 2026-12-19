@@ -6,6 +6,7 @@ import type { ClassInfo } from '../../lib/types';
 import { displayName, initial } from '../../lib/names';
 import Icon from '../../components/Icon';
 import EmptyState from '../../components/EmptyState';
+import { DATE_LOCALE } from '../../lib/dates';
 
 /** Discussions: topic list, or a single thread when :topicId is present. */
 export default function DiscussionsTab({
@@ -105,7 +106,7 @@ function TopicList({ cls, canPost }: { cls: ClassInfo; canPost: boolean }) {
                   </Link>
                   <div className="meta mt-1">
                     {displayName(profileById(t.author_id))} ·{' '}
-                    {new Date(t.created_at).toLocaleDateString(undefined, {
+                    {new Date(t.created_at).toLocaleDateString(DATE_LOCALE, {
                       month: 'short',
                       day: 'numeric',
                     })}
@@ -188,7 +189,7 @@ function TopicThread({
                 <strong>{displayName(who)}</strong>
                 {who?.role === 'teacher' && <span className="chip">Teacher</span>}
                 <span className="meta">
-                  {new Date(p.created_at).toLocaleString(undefined, {
+                  {new Date(p.created_at).toLocaleString(DATE_LOCALE, {
                     month: 'short',
                     day: 'numeric',
                     hour: 'numeric',

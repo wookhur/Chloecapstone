@@ -173,6 +173,30 @@ test.describe('phone week view', () => {
   });
 });
 
+test.describe('on a Korean-locale browser', () => {
+  test.use({ locale: 'ko-KR', viewport: { width: 390, height: 844 } });
+
+  test('dates are still written in English', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    // The browser really is Korean, so this proves the app pins its own locale.
+    expect(await page.evaluate(() => new Date(2026, 11, 19).toLocaleDateString(undefined, { month: 'long' }))).toBe('12월');
+
+    const heading = page.locator('.calendar-day-head h3');
+    await expect(heading).toHaveText(/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) \d+ [A-Z][a-z]+$/);
+
+    // The week list's seven headings, and the selected-event card, too.
+    await page.click('.calendar-toolbar .calendar-view button:has-text("Week")');
+    for (const h of await page.locator('.calendar-week-list h3').allTextContents()) {
+      expect(h).not.toMatch(/[\u3131-\uD79D]/); // no Hangul
+    }
+    await page.locator('.calendar-week-list .calendar-item.is-event').first().click();
+    const card = page.locator('.section:has-text("Selected event")');
+    await expect(card).toContainText(/(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) \d+ [A-Z][a-z]{2}/);
+    expect(await page.locator('.calendar-page').innerText()).not.toMatch(/[\u3131-\uD79D]/);
+  });
+});
+
 test.describe('phone calendar at 390x844', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

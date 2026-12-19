@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { dueLabel, parseISO, today } from '../lib/dates';
+import { DATE_LOCALE, dueLabel, parseISO, today } from '../lib/dates';
 import { displayName } from '../lib/names';
 import { dueSoon } from '../lib/reminders';
 import { CALENDAR_CATEGORIES } from '../lib/types';
@@ -156,7 +156,7 @@ export default function Family() {
                     {m.note && <div className="meta">{m.note}</div>}
                   </div>
                   <span className="due">
-                    {parseISO(m.date).toLocaleDateString(undefined, {
+                    {parseISO(m.date).toLocaleDateString(DATE_LOCALE, {
                       weekday: 'short',
                       month: 'short',
                       day: 'numeric',

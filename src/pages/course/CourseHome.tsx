@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { dueLabel, today } from '../../lib/dates';
+import { DATE_LOCALE, dueLabel, today } from '../../lib/dates';
 import type { ClassInfo } from '../../lib/types';
 import { displayName } from '../../lib/names';
 import { FEATURES } from '../../lib/features';
@@ -41,7 +41,7 @@ export default function CourseHome({ cls }: { cls: ClassInfo }) {
                 <p className="sub post-body caption">{an.body}</p>
                 <p className="meta caption">
                   {displayName(profileById(an.author_id))} ·{' '}
-                  {new Date(an.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                  {new Date(an.created_at).toLocaleDateString(DATE_LOCALE, { month: 'short', day: 'numeric' })}
                 </p>
               </div>
             ))}

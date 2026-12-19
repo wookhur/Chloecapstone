@@ -6,6 +6,7 @@ import { subjectColor } from '../lib/subjectColor';
 import type { DiscussionTopic } from '../lib/types';
 import { displayName, initial } from '../lib/names';
 import Icon from '../components/Icon';
+import { DATE_LOCALE } from '../lib/dates';
 
 type SortOrder = 'new' | 'old';
 
@@ -159,7 +160,7 @@ export default function Discussions() {
                       {cls?.name ?? 'Course'}
                     </span>{' '}
                     {displayName(profileById(t.author_id))} ·{' '}
-                    {new Date(t.created_at).toLocaleDateString(undefined, {
+                    {new Date(t.created_at).toLocaleDateString(DATE_LOCALE, {
                       month: 'short',
                       day: 'numeric',
                     })}
@@ -309,7 +310,7 @@ function Thread({ topic, onBack }: { topic: DiscussionTopic; onBack: () => void 
                 <strong>{displayName(who)}</strong>
                 {who?.role === 'teacher' && <span className="chip">Teacher</span>}
                 <span className="meta">
-                  {new Date(p.created_at).toLocaleString(undefined, {
+                  {new Date(p.created_at).toLocaleString(DATE_LOCALE, {
                     month: 'short',
                     day: 'numeric',
                     hour: 'numeric',
