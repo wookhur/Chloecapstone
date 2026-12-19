@@ -66,7 +66,7 @@ export default function CalendarPage() {
   };
 
   return (
-    <div>
+    <div className="calendar-page">
       <div className="page-head">
         <div className="row-between">
           <div>
@@ -74,8 +74,15 @@ export default function CalendarPage() {
             <p>Your course assignments plus anything you add yourself.</p>
           </div>
           <div className="inline gap-1">
-            <button className="btn secondary small" onClick={exportCalendar}>
-              <><Icon name="upload" /> Export (.ics)</>
+            {/* On a phone the label is hidden and this becomes a quiet icon
+                button; aria-label keeps its name the same either way. */}
+            <button
+              className="btn secondary small calendar-export"
+              onClick={exportCalendar}
+              aria-label="Export (.ics)"
+              title="Export (.ics)"
+            >
+              <Icon name="upload" /> <span className="calendar-export-label">Export (.ics)</span>
             </button>
             <button
               className={`btn small ${showForm ? "secondary" : ""}`}

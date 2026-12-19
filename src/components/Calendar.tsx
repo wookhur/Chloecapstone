@@ -128,14 +128,31 @@ export default function Calendar({
 
   return (
     <div className="calendar">
-      <div className="calendar-head">
-        <button className="btn ghost small" onClick={() => step(-1)}>‹ Prev</button>
-        <div className="inline gap-2">
+      {isPhone ? (
+        // Phone: month on the left, small controls on the right, all on one line
+        // so the grid starts as high up the screen as it can.
+        <div className="calendar-head is-compact">
           <h2>{MONTH_NAMES[month]} {year}</h2>
-          <button className="btn secondary small" onClick={goToday}>Today</button>
+          <div className="calendar-nav">
+            <button className="btn ghost small" onClick={goToday}>Today</button>
+            <button className="btn ghost small calendar-arrow" aria-label="Previous month" onClick={() => step(-1)}>
+              <Icon name="chevron-left" />
+            </button>
+            <button className="btn ghost small calendar-arrow" aria-label="Next month" onClick={() => step(1)}>
+              <Icon name="chevron-right" />
+            </button>
+          </div>
         </div>
-        <button className="btn ghost small" onClick={() => step(1)}>Next ›</button>
-      </div>
+      ) : (
+        <div className="calendar-head">
+          <button className="btn ghost small" onClick={() => step(-1)}>‹ Prev</button>
+          <div className="inline gap-2">
+            <h2>{MONTH_NAMES[month]} {year}</h2>
+            <button className="btn secondary small" onClick={goToday}>Today</button>
+          </div>
+          <button className="btn ghost small" onClick={() => step(1)}>Next ›</button>
+        </div>
+      )}
 
       {isPhone ? (
         <>
