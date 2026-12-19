@@ -476,6 +476,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   --cal-ink: #9aa0a6;        /* weekday names, date numbers, "+N more" */
   --cal-ink-other: #c8ccd0;  /* days that belong to the previous/next month */
   --cal-today: #4772fa;
+  --cal-event-bg: #f2f3f5;   /* personal events: neutral, so homework leads */
   --cal-pill-h: 19px;
 }
 /* Dark mode isn't the target, but it shouldn't show a white slab either. */
@@ -483,11 +484,13 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   :root:not([data-theme='light']) .calendar {
     --cal-bg: var(--surface); --cal-line: var(--line);
     --cal-ink: var(--ink-faint); --cal-ink-other: var(--surface-3);
+    --cal-event-bg: var(--surface-2);
   }
 }
 :root[data-theme='dark'] .calendar {
   --cal-bg: var(--surface); --cal-line: var(--line);
   --cal-ink: var(--ink-faint); --cal-ink-other: var(--surface-3);
+    --cal-event-bg: var(--surface-2);
 }
 .calendar-head {
   display: flex; align-items: center; justify-content: space-between;
@@ -545,12 +548,10 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .calendar-item-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .calendar-item.is-assignment { background: var(--pill-bg); color: var(--pill-ink); }
 .calendar-item.is-assignment:hover { background: color-mix(in srgb, var(--pill-bg) 96%, #000); }
-.calendar-item.is-event {
-  background: transparent; color: var(--ink-soft);
-  border: 1px dashed color-mix(in srgb, var(--subject) 55%, transparent);
-}
-.calendar-item.is-event .icon { color: var(--subject); }
-.calendar-item.is-event:hover { background: color-mix(in srgb, var(--subject) 6%, transparent); }
+/* Events sit back: a flat neutral fill, grey text, and the category icon. Icon
+   and no colour versus colour and no icon is what tells the two apart. */
+.calendar-item.is-event { background: var(--cal-event-bg); color: var(--ink-soft); }
+.calendar-item.is-event:hover { background: color-mix(in srgb, var(--cal-event-bg) 96%, #000); }
 .calendar-more {
   height: var(--cal-pill-h); padding: 0 6px; text-align: left;
   font-size: 11px; font-weight: 400; color: var(--cal-ink);

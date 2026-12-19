@@ -122,8 +122,7 @@ export default function SignIn() {
       </main>
 
       <p className="signin-foot">
-        Use the address your school has on file — your classes are already
-        attached to it.
+        Sign in with your school email, then pick your own classes.
       </p>
     </div>
   );

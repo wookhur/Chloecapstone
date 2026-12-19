@@ -6,9 +6,15 @@ test.describe('calendar', () => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);
     // Subject palettes and category palettes share hex values, so the two kinds
-    // must differ structurally: filled pastel bar vs outlined chip + icon.
-    await expect(page.locator('.calendar-item.is-assignment').first()).toBeVisible();
-    await expect(page.locator('.calendar-item.is-event').first()).toBeVisible();
+    // must differ structurally: a coloured bar with no icon vs a grey bar with one.
+    const assignment = page.locator('.calendar-item.is-assignment').first();
+    const event = page.locator('.calendar-item.is-event').first();
+    await expect(assignment).toBeVisible();
+    await expect(event).toBeVisible();
+    await expect(assignment.locator('.icon')).toHaveCount(0);
+    await expect(event.locator('.icon')).toHaveCount(1);
+    await expect(event).toHaveCSS('background-color', 'rgb(242, 243, 245)'); // #F2F3F5
+    await expect(event).toHaveCSS('border-top-width', '0px');
   });
 
   test('past days are dimmed and today is not', async ({ page }) => {
