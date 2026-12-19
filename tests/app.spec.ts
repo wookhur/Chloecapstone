@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { USERS, signInAs, navTo, switchedOff } from './helpers';
+import { USERS, signInAs, navTo, switchedOff, isoDate } from './helpers';
 import { FEATURES } from '../src/lib/features';
 
 /**
@@ -156,7 +156,8 @@ test.describe('calendar', () => {
   test('a student can add and then remove their own event', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);
-    await page.click('button:has-text("Add event")');
+    // The four-field form is behind "More options" on the one-line box.
+    await page.click('.quick-add button:has-text("More options")');
     await page.fill('.card .field input', 'Robotics club');
     await page.click('button:has-text("Add to calendar")');
     await expect(page.locator('.calendar-grid')).toContainText('Robotics club');
@@ -164,6 +165,50 @@ test.describe('calendar', () => {
     await page.click('.calendar-item:has-text("Robotics club")');
     await page.click('.section:has-text("Selected event") .btn.danger');
     await expect(page.locator('.calendar-grid')).not.toContainText('Robotics club');
+  });
+
+  test('one line is parsed into title, date and course, shown before it is added', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const box = page.locator('.quick-add');
+    await box.locator('input[aria-label="Add to your calendar"]').fill('Math §4.3 due tomorrow');
+
+    // The parse is on screen, as controls, and nothing has been added yet.
+    await expect(box.locator('input[aria-label="Date"]')).toHaveValue(isoDate(1));
+    await expect(box.locator('select[aria-label="Course"]')).toHaveValue('c-alg2'); // Mina's maths class
+    await expect(box.locator('.quick-add-title')).toHaveText('“§4.3”');
+    await expect(page.locator('.calendar-grid')).not.toContainText('§4.3 · Algebra II');
+
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.calendar-item.is-event', { hasText: '§4.3 · Algebra II' })).toBeVisible();
+    await expect(box.locator('input[aria-label="Add to your calendar"]')).toHaveValue('');
+  });
+
+  test('one line without a date says it fell back to today, and can be corrected', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const box = page.locator('.quick-add');
+    await box.locator('input[aria-label="Add to your calendar"]').fill('Chemistry flashcards');
+    await expect(box.locator('input[aria-label="Date"]')).toHaveValue(isoDate(0));
+    await expect(box).toContainText('no date found, so today');
+    // Not one of Mina's classes, so no course is guessed.
+    await expect(box.locator('select[aria-label="Course"]')).toHaveValue('');
+
+    // Correcting the date clears the warning; picking a course is kept.
+    await box.locator('input[aria-label="Date"]').fill(isoDate(2));
+    await expect(box).not.toContainText('no date found');
+    await box.locator('select[aria-label="Course"]').selectOption('c-bio');
+    await box.locator('button:has-text("Add")').first().click();
+    await expect(page.locator('.calendar-item.is-event', { hasText: 'Chemistry flashcards · Biology' })).toBeVisible();
+  });
+
+  test('"More options" opens the full form with what was typed', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    await page.fill('.quick-add input[aria-label="Add to your calendar"]', 'Bio lab report tomorrow');
+    await page.click('.quick-add button:has-text("More options")');
+    await expect(page.locator('input[aria-label="What is it?"]')).toHaveValue('lab report · Biology');
+    await expect(page.locator('.card input[aria-label="Date"]')).toHaveValue(isoDate(1));
   });
 
   test('a counseling meeting shows who scheduled it and cannot be deleted by the student', async ({ page }) => {

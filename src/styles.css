@@ -513,7 +513,34 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 }
 .calendar-toolbar .cal-legend { flex: 1; min-width: 0; margin-bottom: 0; }
 .calendar-actions { display: flex; gap: var(--space-1); flex: none; }
-.calendar-form-cancel { display: none; } /* shown on phones, see the 640px block */
+/* One-line entry above the grid. The parse shows underneath as chips the
+   student can correct before anything is added. */
+.quick-add { margin-bottom: var(--space-3); }
+.quick-add-row { display: flex; align-items: center; gap: var(--space-1); }
+.quick-add-input {
+  flex: 1; min-width: 0; font: inherit; font-size: var(--text-sm);
+  padding: 0.4rem 0.7rem; border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+}
+.quick-add-input::placeholder { color: var(--ink-faint); }
+.quick-add-cancel { display: none; } /* phones only: there the box can be closed */
+.quick-add-preview {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-soft);
+}
+.quick-chip {
+  position: relative; display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm);
+  cursor: pointer;
+}
+/* The real date input lies invisibly over its chip and opens the picker. */
+.quick-chip input[type='date'] {
+  position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; border: 0;
+}
+.quick-add-note { color: var(--ink); font-weight: 500; }
+.quick-sep { color: var(--ink-faint); }
+.quick-add-title { color: var(--ink); }
 .calendar-empty { margin-bottom: var(--space-3); }
 .calendar-grid {
   /* minmax(0, 1fr), not 1fr: a bare 1fr track refuses to shrink below its
@@ -1104,7 +1131,12 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
     margin-right: -0.9rem; padding-right: 0.9rem; scroll-padding-inline: 0 0.9rem;
     max-width: none; /* the shared scroll rule caps it at 100% */
   }
-  .calendar-form-cancel { display: inline-flex; }
+  /* Opened from the day list's + Add, like the form; it keeps the fold. */
+  .quick-add:not(.is-open) { display: none; }
+  .quick-add-row { flex-wrap: wrap; }
+  .quick-add-input { flex: 1 1 100%; min-height: var(--tap); font-size: 16px; } /* 16px: iOS won't zoom */
+  .quick-add-cancel { display: inline-flex; margin-left: auto; }
+  .quick-chip { min-height: var(--tap); }
   .toolbar .select { width: 100%; }
 
   .disc-toolbar { flex-direction: column; align-items: stretch; }

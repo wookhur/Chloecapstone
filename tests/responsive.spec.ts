@@ -114,8 +114,18 @@ test.describe('phone layout', () => {
     await expect(page.locator('.calendar-actions')).toBeHidden();
     // ...Export is an icon on the month row, after the arrows...
     await expect(page.locator('.calendar-nav button[aria-label="Export (.ics)"]')).toBeVisible();
-    // ...and the day list's + Add opens the form, which can be closed again.
+    // ...and the day list's + Add opens the one-line box, which can be closed
+    // again; its "More options" leads on to the full form.
+    const quick = page.locator('.quick-add');
+    await expect(quick).toBeHidden();
     await page.click('.calendar-day button[aria-label^="Add an event"]');
+    await expect(quick).toBeVisible();
+    await expect(quick.locator('input[aria-label="Add to your calendar"]')).toBeFocused();
+    await quick.locator('button:has-text("Cancel")').click();
+    await expect(quick).toBeHidden();
+
+    await page.click('.calendar-day button[aria-label^="Add an event"]');
+    await quick.locator('button:has-text("More options")').click();
     const form = page.locator('.card:has(button:has-text("Add to calendar"))');
     await expect(form).toBeVisible();
     await form.locator('button:has-text("Cancel")').click();

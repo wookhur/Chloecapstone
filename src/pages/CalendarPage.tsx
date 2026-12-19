@@ -8,11 +8,13 @@ import { today } from '../lib/dates';
 import { accent, subjectColor } from '../lib/subjectColor';
 import { displayName } from '../lib/names';
 import { buildICS, downloadICS } from '../lib/ical';
+import { parseQuickAdd, quickTitle } from '../lib/quickAdd';
 import {
   CALENDAR_CATEGORIES,
   type Assignment,
   type CalendarEvent,
   type CalendarEventCategory,
+  type ClassInfo,
 } from '../lib/types';
 import Icon, { type IconName } from '../components/Icon';
 
@@ -22,6 +24,13 @@ export default function CalendarPage() {
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formDate, setFormDate] = useState(today());
+  const [formTitle, setFormTitle] = useState('');
+  /** The date the one-line box falls back to: today, or the day it was opened for. */
+  const [quickDate, setQuickDate] = useState(today());
+  /** Phones show the box only once + Add opens it; desktops always show it. */
+  const [quickOpen, setQuickOpen] = useState(false);
+  /** Bumped to move focus into the box when a day's + is pressed. */
+  const [quickFocus, setQuickFocus] = useState(0);
   const [rawCourseFilter, setCourseFilter] = useState<string>('all');
   // Don't keep filtering by a course the current user isn't in.
   const courseFilter = myClassIds.includes(rawCourseFilter) ? rawCourseFilter : 'all';
@@ -58,11 +67,22 @@ export default function CalendarPage() {
     );
   };
 
-  const openAddForm = (iso: string) => {
-    setFormDate(iso);
-    setShowForm(true);
+  // A day's + (or a phone's + Add) opens the one-line box for that day.
+  const openQuickAdd = (iso: string) => {
+    setQuickDate(iso);
+    setQuickOpen(true);
+    setQuickFocus((n) => n + 1);
+    setShowForm(false);
     setSelected(null);
     setSelectedEvent(null);
+  };
+
+  // "More options": the four-field form, carrying over what was typed.
+  const openForm = (title: string, date: string) => {
+    setFormTitle(title);
+    setFormDate(date);
+    setShowForm(true);
+    setQuickOpen(false);
   };
 
   // Everything the page puts above the grid besides the month row: the course
@@ -108,21 +128,29 @@ export default function CalendarPage() {
           <button className="btn secondary small" onClick={exportCalendar}>
             <Icon name="upload" /> Export (.ics)
           </button>
-          <button
-            className={`btn small ${showForm ? "secondary" : ""}`}
-            onClick={() => {
-              setFormDate(today());
-              setShowForm((v) => !v);
-            }}
-          >
-            {showForm ? 'Cancel' : '+ Add event'}
-          </button>
         </div>
       </div>
+
+      {!showForm && (
+        <QuickAdd
+          ownerId={currentUser.id}
+          classes={myCourses}
+          fallbackDate={quickDate}
+          open={quickOpen}
+          focusKey={quickFocus}
+          onAdded={refresh}
+          onClose={() => {
+            setQuickOpen(false);
+            setQuickDate(today());
+          }}
+          onMoreOptions={openForm}
+        />
+      )}
 
       {showForm && (
         <EventForm
           ownerId={currentUser.id}
+          initialTitle={formTitle}
           initialDate={formDate}
           onDone={async () => {
             setShowForm(false);
@@ -155,7 +183,7 @@ export default function CalendarPage() {
         classById={classById}
         onSelectAssignment={(a) => { setSelected(a); setSelectedEvent(null); }}
         onSelectEvent={(e) => { setSelectedEvent(e); setSelected(null); }}
-        onAddOnDate={openAddForm}
+        onAddOnDate={openQuickAdd}
         // Only students tick work off, so only they can have anything overdue.
         isDone={currentUser.role === 'student' ? isDone : undefined}
         toolbar={toolbar}
@@ -244,11 +272,13 @@ function EventCard({
 
 function EventForm({
   ownerId,
+  initialTitle,
   initialDate,
   onDone,
   onCancel,
 }: {
   ownerId: string;
+  initialTitle: string;
   initialDate: string;
   onDone: () => Promise<void>;
   onCancel: () => void;
@@ -261,7 +291,7 @@ function EventForm({
       formRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
   }, []);
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(initialTitle);
   const [date, setDate] = useState(initialDate);
   const [category, setCategory] = useState<CalendarEventCategory>('event');
   const [note, setNote] = useState('');
@@ -318,14 +348,177 @@ aria-label="What is it?"             value={title}
           Events are personal — only you see them on your calendar.
         </span>
         <div className="inline gap-1">
-          {/* Phones only: there, the button that opened this form is gone, so
-              the form needs its own way out. Desktop keeps its toggle. */}
-          <button className="btn ghost small calendar-form-cancel" onClick={onCancel}>Cancel</button>
+          <button className="btn ghost small" onClick={onCancel}>Cancel</button>
           <button className="btn small" disabled={!title.trim() || !date || busy} onClick={submit}>
             {busy ? 'Adding…' : 'Add to calendar'}
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+const previewDate = (iso: string) =>
+  new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+
+/**
+ * The fast path: one line, "Math §4.3 due Friday". The date comes from
+ * chrono-node and the course from the student's own classes. Nothing is added
+ * until the student has seen the parse underneath, where the date and the
+ * course are controls they can correct. A date is never guessed silently: when
+ * none is found the line says which day it fell back to.
+ */
+function QuickAdd({
+  ownerId,
+  classes,
+  fallbackDate,
+  open,
+  focusKey,
+  onAdded,
+  onClose,
+  onMoreOptions,
+}: {
+  ownerId: string;
+  classes: ClassInfo[];
+  fallbackDate: string;
+  open: boolean;
+  focusKey: number;
+  onAdded: () => Promise<void>;
+  onClose: () => void;
+  onMoreOptions: (title: string, date: string) => void;
+}) {
+  const [text, setText] = useState('');
+  // What the student set by hand wins over the parse until the line is cleared.
+  const [dateOverride, setDateOverride] = useState<string | null>(null);
+  const [courseOverride, setCourseOverride] = useState<string | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (focusKey === 0) return;
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      boxRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    inputRef.current?.focus({ preventScroll: true });
+  }, [focusKey]);
+
+  const parsed = useMemo(
+    () => parseQuickAdd(text, classes, fallbackDate),
+    [text, classes, fallbackDate],
+  );
+  const date = dateOverride ?? parsed.date;
+  const classId = courseOverride === undefined ? parsed.classId : courseOverride;
+  const cls = classes.find((c) => c.id === classId);
+  const title = quickTitle(parsed.title, cls);
+  const typed = text.trim().length > 0;
+
+  const reset = () => {
+    setText('');
+    setDateOverride(null);
+    setCourseOverride(undefined);
+  };
+
+  const submit = async () => {
+    if (!parsed.title || busy) return;
+    setBusy(true);
+    try {
+      await repo.createCalendarEvent({
+        owner_id: ownerId,
+        title,
+        date,
+        category: 'event',
+        note: null,
+        created_by: ownerId, // personal — added by the owner
+      });
+      reset();
+      onClose();
+      await onAdded();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const fellBack = !parsed.dateFound && dateOverride === null;
+  return (
+    <div className={'quick-add' + (open ? ' is-open' : '')} ref={boxRef}>
+      <form
+        className="quick-add-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <input
+          ref={inputRef}
+          className="quick-add-input"
+          aria-label="Add to your calendar"
+          placeholder={'Add something: "Math §4.3 due Friday"'}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (!e.target.value.trim()) reset();
+          }}
+        />
+        <button type="submit" className="btn small" disabled={!parsed.title || busy}>
+          {busy ? 'Adding…' : 'Add'}
+        </button>
+        <button
+          type="button"
+          className="btn ghost small quick-add-more"
+          onClick={() => {
+            onMoreOptions(typed ? title : '', date);
+            reset();
+          }}
+        >
+          More options
+        </button>
+        <button type="button" className="btn ghost small quick-add-cancel" onClick={() => { reset(); onClose(); }}>
+          Cancel
+        </button>
+      </form>
+
+      {typed && (
+        <p className="quick-add-preview" aria-live="polite">
+          <span className="quick-chip">
+            <Icon name="calendar" size="0.9em" />
+            {previewDate(date)}
+            {/* Invisible, over the chip: clicking the chip opens the picker. */}
+            <input
+              type="date"
+              aria-label="Date"
+              value={date}
+              onClick={(e) => e.currentTarget.showPicker?.()}
+              onChange={(e) => e.target.value && setDateOverride(e.target.value)}
+            />
+          </span>
+          {fellBack && (
+            <span className="quick-add-note">
+              no date found, so {fallbackDate === today() ? 'today' : 'the day you picked'}
+            </span>
+          )}
+          <span className="quick-sep">·</span>
+          <select
+            className="quick-chip"
+            aria-label="Course"
+            value={classId ?? ''}
+            onChange={(e) => setCourseOverride(e.target.value || null)}
+          >
+            <option value="">No course</option>
+            {classes.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+          <span className="quick-sep">·</span>
+          <span className="quick-add-title">
+            {parsed.title ? `“${parsed.title}”` : <em>type what it is</em>}
+          </span>
+        </p>
+      )}
     </div>
   );
 }
