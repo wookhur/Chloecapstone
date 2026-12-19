@@ -541,6 +541,15 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .quick-add-note { color: var(--ink); font-weight: 500; }
 .quick-sep { color: var(--ink-faint); }
 .quick-add-title { color: var(--ink); }
+/* Just me / My class, under the parse. Shown only once something is typed. */
+.quick-add-audience {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-2);
+  margin-top: 6px;
+}
+.quick-add-audience .toggle-group { flex: none; padding: 2px; }
+.quick-add-audience .toggle { padding: 0.2rem 0.7rem; }
+.quick-add-audience .toggle:disabled { color: var(--ink-faint); cursor: not-allowed; }
+.quick-add-why { font-size: var(--text-sm); color: var(--ink-soft); }
 .repeat-row { margin-bottom: var(--space-3); }
 
 /* "Remind me the night before": one switch under the calendar. */
@@ -1160,6 +1169,8 @@ input[role='switch']:focus-visible { outline: 2px solid var(--brand); outline-of
   .quick-add-input { flex: 1 1 100%; min-height: var(--tap); font-size: 16px; } /* 16px: iOS won't zoom */
   .quick-add-cancel { display: inline-flex; margin-left: auto; }
   .quick-chip { min-height: var(--tap); }
+  .quick-add-audience .toggle-group { padding: 0; }
+  .quick-add-audience .toggle { min-height: var(--tap); padding: 0 0.8rem; }
   .switch-row { min-height: var(--tap); }
   .toolbar .select { width: 100%; }
 

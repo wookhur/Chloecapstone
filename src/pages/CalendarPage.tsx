@@ -9,6 +9,7 @@ import { accent, subjectColor } from '../lib/subjectColor';
 import { displayName } from '../lib/names';
 import { buildICS, downloadICS } from '../lib/ical';
 import { parseQuickAdd, quickTitle } from '../lib/quickAdd';
+import { studentPoster } from '../lib/classPosts';
 import {
   NIGHT_BEFORE_HOUR,
   disableNotifications,
@@ -26,7 +27,7 @@ import {
 import Icon, { type IconName } from '../components/Icon';
 
 export default function CalendarPage() {
-  const { currentUser, assignments, calendarEvents, classById, myClassIds, refresh, isDone } = useApp();
+  const { currentUser, assignments, calendarEvents, classById, profileById, myClassIds, refresh, isDone, classPostingAvailable } = useApp();
   const [selected, setSelected] = useState<Assignment | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -142,6 +143,10 @@ export default function CalendarPage() {
         <QuickAdd
           ownerId={currentUser.id}
           classes={myCourses}
+          // Only students post for their class; a teacher's class work goes
+          // through the teacher tools, as before.
+          canPostToClass={currentUser.role === 'student'}
+          classPostingAvailable={classPostingAvailable}
           fallbackDate={quickDate}
           open={quickOpen}
           focusKey={quickFocus}
@@ -193,6 +198,10 @@ export default function CalendarPage() {
         onAddOnDate={openQuickAdd}
         // Only students tick work off, so only they can have anything overdue.
         isDone={currentUser.role === 'student' ? isDone : undefined}
+        postedBy={(a) => {
+          const poster = studentPoster(a, profileById);
+          return poster ? (poster.id === currentUser.id ? 'you' : displayName(poster)) : null;
+        }}
         toolbar={toolbar}
         onExport={exportCalendar}
       />
@@ -493,6 +502,8 @@ const previewDate = (iso: string) =>
 function QuickAdd({
   ownerId,
   classes,
+  canPostToClass,
+  classPostingAvailable,
   fallbackDate,
   open,
   focusKey,
@@ -502,6 +513,8 @@ function QuickAdd({
 }: {
   ownerId: string;
   classes: ClassInfo[];
+  canPostToClass: boolean;
+  classPostingAvailable: boolean;
   fallbackDate: string;
   open: boolean;
   focusKey: number;
@@ -513,6 +526,9 @@ function QuickAdd({
   // What the student set by hand wins over the parse until the line is cleared.
   const [dateOverride, setDateOverride] = useState<string | null>(null);
   const [courseOverride, setCourseOverride] = useState<string | null | undefined>(undefined);
+  // Just me by default: the quieter mistake is a private note, not a wrong
+  // date sent to thirty people.
+  const [audience, setAudience] = useState<'me' | 'class'>('me');
   const [busy, setBusy] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -534,25 +550,49 @@ function QuickAdd({
   const cls = classes.find((c) => c.id === classId);
   const title = quickTitle(parsed.title, cls);
   const typed = text.trim().length > 0;
+  // A class post needs a class: one of the student's own, matched or picked.
+  const classUnavailable = !classPostingAvailable
+    ? "Posting for your class isn't switched on here yet."
+    : !cls
+      ? 'My class needs one of your courses: name it, or pick it above.'
+      : null;
+  const toClass = canPostToClass && audience === 'class' && !classUnavailable && cls;
 
   const reset = () => {
     setText('');
     setDateOverride(null);
     setCourseOverride(undefined);
+    setAudience('me');
   };
 
   const submit = async () => {
     if (!parsed.title || busy) return;
     setBusy(true);
     try {
-      await repo.createCalendarEvent({
-        owner_id: ownerId,
-        title,
-        date,
-        category: 'event',
-        note: null,
-        created_by: ownerId, // personal — added by the owner
-      });
+      if (toClass) {
+        // A real assignment for the class, so it lands on every enrolled
+        // student's calendar exactly like a teacher's. created_by is the
+        // student, which is all that marks it as a class post.
+        await repo.createAssignment({
+          class_id: cls.id,
+          title: parsed.title,
+          description: null,
+          assigned_date: today(),
+          due_date: date,
+          type: 'homework',
+          link: null,
+          created_by: ownerId,
+        });
+      } else {
+        await repo.createCalendarEvent({
+          owner_id: ownerId,
+          title,
+          date,
+          category: 'event',
+          note: null,
+          created_by: ownerId, // personal — added by the owner
+        });
+      }
       reset();
       onClose();
       await onAdded();
@@ -583,7 +623,7 @@ function QuickAdd({
           }}
         />
         <button type="submit" className="btn small" disabled={!parsed.title || busy}>
-          {busy ? 'Adding…' : 'Add'}
+          {busy ? 'Adding…' : toClass ? 'Post' : 'Add'}
         </button>
         <button
           type="button"
@@ -636,6 +676,35 @@ function QuickAdd({
             {parsed.title ? `“${parsed.title}”` : <em>type what it is</em>}
           </span>
         </p>
+      )}
+
+      {typed && canPostToClass && (
+        <div className="quick-add-audience">
+          <div className="toggle-group" role="group" aria-label="Who gets this">
+            <button
+              type="button"
+              className={'toggle' + (!toClass ? ' on' : '')}
+              aria-pressed={!toClass}
+              onClick={() => setAudience('me')}
+            >
+              Just me
+            </button>
+            <button
+              type="button"
+              className={'toggle' + (toClass ? ' on' : '')}
+              aria-pressed={Boolean(toClass)}
+              disabled={Boolean(classUnavailable)}
+              onClick={() => setAudience('class')}
+            >
+              My class
+            </button>
+          </div>
+          {classUnavailable ? (
+            <span className="quick-add-why">{classUnavailable}</span>
+          ) : toClass ? (
+            <span className="quick-add-why">Everyone in {cls.name} gets this, with your name on it.</span>
+          ) : null}
+        </div>
       )}
     </div>
   );

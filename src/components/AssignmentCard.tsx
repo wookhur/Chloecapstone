@@ -3,6 +3,8 @@ import { useApp } from '../context/AppContext';
 import DoneCheckbox from './DoneCheckbox';
 import { accent, subjectColor } from '../lib/subjectColor';
 import type { Assignment, ClassInfo } from '../lib/types';
+import { studentPoster } from '../lib/classPosts';
+import { displayName } from '../lib/names';
 import Icon, { ASSIGNMENT_ICON } from './Icon';
 
 interface Props {
@@ -13,7 +15,8 @@ interface Props {
 }
 
 export default function AssignmentCard({ assignment, cls, onEdit, onDelete }: Props) {
-  const { isDone } = useApp();
+  const { isDone, profileById, currentUser } = useApp();
+  const poster = studentPoster(assignment, profileById);
   const color = cls ? subjectColor(cls.subject) : '#6f655b';
   const done = isDone(assignment.id);
   // Once ticked, overdue is no longer news — stop shouting about it.
@@ -43,6 +46,13 @@ export default function AssignmentCard({ assignment, cls, onEdit, onDelete }: Pr
 
       {assignment.description && (
         <p className="sub mt-3">{assignment.description}</p>
+      )}
+
+      {poster && (
+        <p className="meta mt-2 class-post-by">
+          <Icon name="users" /> Posted for the class by{' '}
+          {poster.id === currentUser?.id ? 'you' : displayName(poster)}
+        </p>
       )}
 
       {(assignment.link || onEdit || onDelete) && (
