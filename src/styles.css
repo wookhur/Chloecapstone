@@ -510,6 +510,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 }
 .calendar-toolbar .cal-legend { flex: 1; min-width: 0; margin-bottom: 0; }
 .calendar-actions { display: flex; gap: var(--space-1); flex: none; }
+.calendar-form-cancel { display: none; } /* shown on phones, see the 640px block */
 .calendar-empty { margin-bottom: var(--space-3); }
 .calendar-grid {
   /* minmax(0, 1fr), not 1fr: a bare 1fr track refuses to shrink below its
@@ -1064,8 +1065,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   .calendar-nav .btn { min-width: var(--tap); }
   .calendar-head { margin-bottom: var(--space-2); }
   .calendar-toolbar { align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
-  .btn.calendar-export { background: transparent; border-color: transparent; min-width: var(--tap); justify-content: center; }
-  .calendar-export-label { display: none; }
+  .calendar-actions { display: none; }
+  .calendar-form-cancel { display: inline-flex; }
   .toolbar .select { width: 100%; }
 
   .disc-toolbar { flex-direction: column; align-items: stretch; }

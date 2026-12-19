@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import Calendar from '../components/Calendar';
@@ -99,16 +99,12 @@ export default function CalendarPage() {
         ) : (
           <div className="cal-legend" />
         )}
+        {/* Desktop only. On a phone these were the loudest thing on screen for
+            the least important job: the day list has its own + Add, which
+            knows the day, and Export moves to the month row. */}
         <div className="calendar-actions">
-          {/* On a phone the label is hidden and this becomes a quiet icon
-              button; aria-label keeps its name the same either way. */}
-          <button
-            className="btn secondary small calendar-export"
-            onClick={exportCalendar}
-            aria-label="Export (.ics)"
-            title="Export (.ics)"
-          >
-            <Icon name="upload" /> <span className="calendar-export-label">Export (.ics)</span>
+          <button className="btn secondary small" onClick={exportCalendar}>
+            <Icon name="upload" /> Export (.ics)
           </button>
           <button
             className={`btn small ${showForm ? "secondary" : ""}`}
@@ -130,6 +126,7 @@ export default function CalendarPage() {
             setShowForm(false);
             await refresh();
           }}
+          onCancel={() => setShowForm(false)}
         />
       )}
 
@@ -160,6 +157,7 @@ export default function CalendarPage() {
         // Only students tick work off, so only they can have anything overdue.
         isDone={currentUser.role === 'student' ? isDone : undefined}
         toolbar={toolbar}
+        onExport={exportCalendar}
       />
 
       {selected && (
@@ -246,11 +244,21 @@ function EventForm({
   ownerId,
   initialDate,
   onDone,
+  onCancel,
 }: {
   ownerId: string;
   initialDate: string;
   onDone: () => Promise<void>;
+  onCancel: () => void;
 }) {
+  // On a phone the form opens from the day list's + Add, which is below the
+  // grid while the form is above it, so bring it into view.
+  const formRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      formRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }, []);
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(initialDate);
   const [category, setCategory] = useState<CalendarEventCategory>('event');
@@ -276,7 +284,7 @@ function EventForm({
   };
 
   return (
-    <div className="card mb-5">
+    <div className="card mb-5" ref={formRef}>
       <div className="inline form-row">
         <div className="field">
           <label>What is it?</label>
@@ -307,9 +315,14 @@ aria-label="What is it?"             value={title}
         <span className="muted text-xs">
           Events are personal — only you see them on your calendar.
         </span>
-        <button className="btn small" disabled={!title.trim() || !date || busy} onClick={submit}>
-          {busy ? 'Adding…' : 'Add to calendar'}
-        </button>
+        <div className="inline gap-1">
+          {/* Phones only: there, the button that opened this form is gone, so
+              the form needs its own way out. Desktop keeps its toggle. */}
+          <button className="btn ghost small calendar-form-cancel" onClick={onCancel}>Cancel</button>
+          <button className="btn small" disabled={!title.trim() || !date || busy} onClick={submit}>
+            {busy ? 'Adding…' : 'Add to calendar'}
+          </button>
+        </div>
       </div>
     </div>
   );

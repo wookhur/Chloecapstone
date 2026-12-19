@@ -32,6 +32,8 @@ interface Props {
   isDone?: (assignmentId: string) => boolean;
   /** The page's own controls (filters, actions), placed between the month row and the grid. */
   toolbar?: ReactNode;
+  /** Phone only: Export sits on the month row as an icon, after the arrows. */
+  onExport?: () => void;
 }
 
 /**
@@ -101,6 +103,7 @@ export default function Calendar({
   onAddOnDate,
   isDone,
   toolbar,
+  onExport,
 }: Props) {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
@@ -168,6 +171,13 @@ export default function Calendar({
           <button className="btn ghost small calendar-arrow" aria-label="Next month" title="Next month" onClick={() => step(1)}>
             <Icon name="chevron-right" />
           </button>
+          {/* On a phone the page's action buttons are gone from above the grid
+              (adding happens from the day list), so Export lives here. */}
+          {isPhone && onExport && (
+            <button className="btn ghost small calendar-arrow" aria-label="Export (.ics)" title="Export (.ics)" onClick={onExport}>
+              <Icon name="upload" />
+            </button>
+          )}
         </div>
       </div>
 

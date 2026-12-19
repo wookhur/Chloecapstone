@@ -81,6 +81,21 @@ test.describe('phone layout', () => {
     expect(await page.$eval('.cal-legend', (e) => getComputedStyle(e).flexWrap)).toBe('nowrap');
   });
 
+  test('no action buttons above the grid; adding goes through the day list', async ({ page }) => {
+    await page.goto('/calendar');
+    await page.locator('.calendar-cell').first().waitFor();
+    // The black "+ Add event" and Export are gone from above the grid...
+    await expect(page.locator('.calendar-actions')).toBeHidden();
+    // ...Export is an icon on the month row, after the arrows...
+    await expect(page.locator('.calendar-nav button[aria-label="Export (.ics)"]')).toBeVisible();
+    // ...and the day list's + Add opens the form, which can be closed again.
+    await page.click('.calendar-day button[aria-label^="Add an event"]');
+    const form = page.locator('.card:has(button:has-text("Add to calendar"))');
+    await expect(form).toBeVisible();
+    await form.locator('button:has-text("Cancel")').click();
+    await expect(form).toHaveCount(0);
+  });
+
   test('the nav rail becomes a bottom bar and content clears it', async ({ page }) => {
     await page.goto('/dashboard');
     expect(await page.$eval('.global-rail', (e) => getComputedStyle(e).position)).toBe('fixed');
