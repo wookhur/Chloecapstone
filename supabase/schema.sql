@@ -251,3 +251,30 @@ begin
     );
   end loop;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- Phase 4: students post due dates for their class.
+--
+-- A student-posted assignment is an ordinary assignments row whose created_by
+-- is a student, so assignments needs no new column. The one new table records
+-- classmates saying "I have this too", so one person's mistake is visible as
+-- one person's claim. It shares due dates, not answers.
+--
+-- Added after the reset above, so on a fresh setup it is created with the
+-- rest. On an existing database run supabase/class-posting.sql instead: it
+-- holds this table and its policies and drops nothing.
+-- ---------------------------------------------------------------------------
+drop table if exists assignment_confirmations cascade;
+create table assignment_confirmations (
+  id            uuid primary key default gen_random_uuid(),
+  assignment_id uuid not null references assignments (id) on delete cascade,
+  student_id    uuid not null references profiles (id) on delete cascade,
+  created_at    timestamptz not null default now(),
+  unique (assignment_id, student_id)
+);
+create index assignment_confirmations_assignment_idx
+  on assignment_confirmations (assignment_id);
+
+alter table assignment_confirmations enable row level security;
+create policy "pilot full access — assignment_confirmations"
+  on assignment_confirmations for all to anon, authenticated using (true) with check (true);

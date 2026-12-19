@@ -20,6 +20,7 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import type {
   Announcement,
   Assignment,
+  AssignmentConfirmation,
   CalendarEvent,
   ClassInfo,
   Completion,
@@ -77,6 +78,14 @@ interface AppState {
   isDone: (assignmentId: string) => boolean;
   /** Toggle that tick. Updates immediately, then persists. */
   toggleDone: (assignmentId: string) => Promise<void>;
+  /** "I have this too" rows on students' class posts. */
+  confirmations: AssignmentConfirmation[];
+  /**
+   * False when the confirmations table couldn't be read: the database hasn't
+   * had supabase/class-posting.sql run yet. Class posting then says it's
+   * unavailable and everything else carries on as before.
+   */
+  classPostingAvailable: boolean;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -102,6 +111,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [meetingRequests, setMeetingRequests] = useState<MeetingRequest[]>([]);
   const [counselorSlots, setCounselorSlots] = useState<CounselorSlot[]>([]);
   const [guardianships, setGuardianships] = useState<Guardianship[]>([]);
+  const [confirmations, setConfirmations] = useState<AssignmentConfirmation[]>([]);
+  const [classPostingAvailable, setClassPostingAvailable] = useState(true);
   const [currentUserId, setCurrentUserIdState] = useState<string | null>(
     () => localStorage.getItem(STORAGE_KEY),
   );
@@ -151,6 +162,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setGuardianships(gu);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    }
+    // Outside the Promise.all on purpose: a missing table here must not take
+    // the rest of the app down with it.
+    try {
+      setConfirmations(await repo.fetchConfirmations());
+      setClassPostingAvailable(true);
+    } catch {
+      setConfirmations([]);
+      setClassPostingAvailable(false);
     }
   }, []);
 
@@ -355,6 +375,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     rosterFor,
     isDone,
     toggleDone,
+    confirmations,
+    classPostingAvailable,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

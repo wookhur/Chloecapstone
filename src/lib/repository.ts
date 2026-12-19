@@ -6,6 +6,7 @@ import {
   demoCalendarEvents,
   demoClasses,
   demoCompletions,
+  demoConfirmations,
   demoCounselorSlots,
   demoDiscussionPosts,
   demoDiscussionTopics,
@@ -20,6 +21,7 @@ import {
 import type {
   Announcement,
   Assignment,
+  AssignmentConfirmation,
   CalendarEvent,
   ClassInfo,
   Completion,
@@ -47,6 +49,7 @@ const mem = {
   enrollments: [...demoEnrollments],
   assignments: [...demoAssignments],
   completions: [...demoCompletions],
+  confirmations: [...demoConfirmations],
   announcements: [...demoAnnouncements],
   discussionTopics: [...demoDiscussionTopics],
   discussionPosts: [...demoDiscussionPosts],
@@ -229,10 +232,60 @@ export async function updateAssignment(
 export async function deleteAssignment(id: string): Promise<void> {
   if (!isSupabaseConfigured) {
     mem.assignments = mem.assignments.filter((a) => a.id !== id);
+    // What `on delete cascade` does in Postgres.
+    mem.completions = mem.completions.filter((c) => c.assignment_id !== id);
+    mem.confirmations = mem.confirmations.filter((c) => c.assignment_id !== id);
     return;
   }
   const { error } = await supabase!.from('assignments').delete().eq('id', id);
   if (error) throw error;
+}
+
+// --- Confirmations ("I have this too" on a classmate's class post) ------------
+/**
+ * Read separately from everything else, and allowed to fail: the table is new
+ * in Phase 4 and the live database may not have it yet. The caller treats a
+ * failure as "class posting isn't available here" and the rest of the app
+ * carries on.
+ */
+export async function fetchConfirmations(): Promise<AssignmentConfirmation[]> {
+  return fetchTable<AssignmentConfirmation>(mem.confirmations, 'assignment_confirmations');
+}
+
+/** Say "I have this too", or take it back. Returns the new state. */
+export async function setConfirmed(
+  assignmentId: string,
+  studentId: string,
+  confirmed: boolean,
+): Promise<boolean> {
+  if (!isSupabaseConfigured) {
+    mem.confirmations = mem.confirmations.filter(
+      (c) => !(c.assignment_id === assignmentId && c.student_id === studentId),
+    );
+    if (confirmed) {
+      mem.confirmations.push({
+        id: uuid(),
+        assignment_id: assignmentId,
+        student_id: studentId,
+        created_at: nowISO(),
+      });
+    }
+    return confirmed;
+  }
+  if (confirmed) {
+    const { error } = await supabase!
+      .from('assignment_confirmations')
+      .insert({ assignment_id: assignmentId, student_id: studentId });
+    if (error && error.code !== '23505') throw error; // already confirmed
+  } else {
+    const { error } = await supabase!
+      .from('assignment_confirmations')
+      .delete()
+      .eq('assignment_id', assignmentId)
+      .eq('student_id', studentId);
+    if (error) throw error;
+  }
+  return confirmed;
 }
 
 // --- Completions (a student's private checklist) -----------------------------
