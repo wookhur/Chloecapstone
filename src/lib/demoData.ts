@@ -3,6 +3,7 @@ import {
   SCHOOL_YEAR,
   type Announcement,
   type Assignment,
+  type AssignmentConfirmation,
   type CalendarEvent,
   type ClassInfo,
   type Completion,
@@ -105,6 +106,13 @@ export const demoAssignments: Assignment[] = [
   { id: 'a12', class_id: 'c-alg2', title: 'Unit 3 test — polynomials', description: null, assigned_date: iso(-14), due_date: iso(-7), type: 'test', link: null, created_by: 't-anders', created_at: now },
   { id: 'a13', class_id: 'c-bio', title: 'Microscope lab worksheet', description: 'Complete during lab.', assigned_date: iso(-9), due_date: iso(-4), type: 'homework', link: null, created_by: 't-chen', created_at: now },
   { id: 'a14', class_id: 'c-eng', title: 'Reading log — weeks 1–2', description: null, assigned_date: iso(-12), due_date: iso(-5), type: 'homework', link: null, created_by: 't-brooks', created_at: now },
+  // Posted by a student for the class (Phase 4). Zoe has confirmed it.
+  { id: 'a15', class_id: 'c-alg2', title: 'Bring graph paper for §4.4', description: null, assigned_date: iso(-1), due_date: iso(4), type: 'homework', link: null, created_by: 's-leo', created_at: now },
+];
+
+// Classmates saying "I have this too" about a student's class post.
+export const demoConfirmations: AssignmentConfirmation[] = [
+  { id: 'cf1', assignment_id: 'a15', student_id: 's-zoe', created_at: ts(-1, 19) },
 ];
 
 // A few things Mina has already ticked off, so the checked state is visible

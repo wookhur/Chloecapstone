@@ -123,3 +123,68 @@ test.describe('demo link for showing the app to someone', () => {
     await expect(page.locator('.signin-card')).toBeVisible();
   });
 });
+
+/**
+ * The live database may not have Phase 4's table yet. Fake a signed-in session
+ * against the configured build and answer every table but that one, which
+ * answers the way PostgREST does for a table that doesn't exist.
+ */
+test.describe('class posting before its table exists', () => {
+  test('the calendar works and the box says, in one line, that class posting is off', async ({ page }) => {
+    const now = new Date().toISOString();
+    const today = new Date();
+    const iso = (d: number) => {
+      const x = new Date(today.getFullYear(), today.getMonth(), today.getDate() + d);
+      return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    };
+    const rows: Record<string, unknown[]> = {
+      profiles: [
+        { id: 's1', name: 'Ada Student', email: 'ada@school.example', role: 'student', grade: 10, wants_digest: true, created_at: now },
+        { id: 't1', name: 'Ms. Teacher', email: 't@school.example', role: 'teacher', grade: null, wants_digest: true, created_at: now },
+      ],
+      classes: [
+        { id: 'c1', name: 'Algebra II', subject: 'Math', grade_level: 10, teacher_id: 't1', period: 'P1', room: '1', school_year: '2026-27', created_at: now },
+      ],
+      enrollments: [{ id: 'e1', student_id: 's1', class_id: 'c1', created_at: now }],
+      assignments: [
+        { id: 'a1', class_id: 'c1', title: 'Quadratics worksheet', description: null, assigned_date: iso(-1), due_date: iso(0), type: 'homework', link: null, created_by: 't1', created_at: now },
+      ],
+    };
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+
+    await page.route('http://127.0.0.1:9999/**', async (route) => {
+      const url = new URL(route.request().url());
+      const table = url.pathname.replace('/rest/v1/', '');
+      if (table === 'assignment_confirmations') {
+        await route.fulfill({
+          status: 404,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'PGRST205', message: "Could not find the table 'public.assignment_confirmations' in the schema cache" }),
+        });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows[table] ?? []) });
+    });
+
+    // A session supabase-js will accept without asking the server.
+    await page.addInitScript(() => {
+      const exp = Math.floor(Date.now() / 1000) + 3600;
+      localStorage.setItem('sb-127-auth-token', JSON.stringify({
+        access_token: 'test', refresh_token: 'test', token_type: 'bearer',
+        expires_in: 3600, expires_at: exp,
+        user: { id: 'u1', email: 'ada@school.example', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() },
+      }));
+    });
+
+    await page.goto('/calendar');
+    await expect(page.locator('.calendar-item.is-assignment', { hasText: 'Quadratics worksheet' }).first()).toBeVisible();
+
+    const box = page.locator('.quick-add');
+    await box.locator('input[aria-label="Add to your calendar"]').fill('Math §4.4 due Friday');
+    await expect(box.getByRole('button', { name: 'Just me' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(box.getByRole('button', { name: 'My class' })).toBeDisabled();
+    await expect(box.locator('.quick-add-why')).toHaveText("Posting for your class isn't switched on here yet.");
+    expect(errors).toEqual([]);
+  });
+});

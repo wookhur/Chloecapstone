@@ -250,17 +250,105 @@ Phase 2 just cleared.
 
 ---
 
-# PHASE 4 — the part TickTick can't do (not yet)
-
-Students enter the homework and their classmates see it. One person adds "Unit 4
-quiz, Friday", everyone in that class section gets it, with a confirmation count
-("3 classmates confirmed") so one person's mistake doesn't mislead the class.
-
-Needs a schema change, and a line in the product stating plainly that it shares
-**due dates, not answers** — which matters if the school ever asks.
+# PHASE 4 — the part TickTick can't do (build this)
 
 This is the only reason to build this app rather than tell students to buy
-TickTick.
+TickTick. Everything up to here made the calendar worth opening; this is the
+part that makes it worth opening *instead of* TickTick.
+
+**Guardrails — read these first, they differ from Phase 3**
+
+- Build on `phase-4-class-shared`, then **merge to `main` and deploy** when the
+  checks pass, same as Phase 3. Push `main` and `claude/file-repo-push-8z5tyn`
+  both, and confirm the live bundle changed before saying it's up. This is
+  shown in one go on Tuesday, so it ships.
+- **The one thing a deploy can't do by itself:** this needs a table that
+  doesn't exist yet. Find out whether the live site has Supabase configured —
+  if the site shows the sign-in gate rather than the demo banner, it does.
+  Either way, put the SQL that has to be run in `supabase/`, and end the report
+  with it quoted in full and a plain statement of whether the live site needs
+  it run before class posting works there. Don't bury that.
+- **Degrade, never crash.** If the table isn't there yet, class posting is
+  unavailable and says so in one line; the rest of the calendar works exactly
+  as it does today. Shipping the code before the SQL is run must be harmless.
+- The schema change goes in `supabase/schema.sql` as new SQL, and the matching
+  policies in `supabase/rls-auth.sql`. Don't edit or reorder what's there.
+- Everything must still work in demo mode, which has no database at all.
+- Nav stays at two. This lives inside the calendar page.
+- One commit per numbered item; screenshot at 390×844 and 1440×900 when done.
+
+## 0. First, say what this is
+
+Before any code: one line in the product, where a student adds something for
+the class, saying plainly that this shares **due dates, not answers**. Short,
+not a policy paragraph. It is there because a school that hears "students post
+the homework" will ask, and the honest answer is already the design.
+
+## 1. The schema: one new table, one new policy
+
+Keep it to the smallest change that works.
+
+- `assignments` needs **no new column**. `created_by` already points at a
+  profile, so a student-posted assignment is one whose author's role is
+  `student`. That's the whole distinction.
+- Add **one** table, `assignment_confirmations`: `assignment_id`, `student_id`,
+  `created_at`, unique on the pair. One row means "I have this too."
+- Policies: a student may insert an assignment only for a class they are
+  enrolled in, and may update or delete only one they created. Anyone enrolled
+  may confirm, once, and may remove their own confirmation.
+- Write the SQL so it can be run on the existing database without dropping
+  anything. Say in the report exactly what has to be run, and where.
+
+## 2. Posting for the class
+
+The one-line box already parses "Math §4.3 due Friday". Today it makes a
+personal event. Now it can make either.
+
+- Two choices where the box commits: **Just me** and **My class**. Default to
+  Just me — the quieter mistake is a private note, not a wrong date sent to
+  thirty people.
+- My class is available only when the parse matched one of the student's own
+  courses, since a class assignment needs a class. No course matched → the
+  choice is unavailable, with one line saying why.
+- A class post writes a real `assignments` row for that class, so it appears on
+  every enrolled student's calendar exactly like a teacher's.
+- The poster's name shows on it. Nobody posts something careless under a name
+  nobody can see.
+
+## 3. Confirmation, because one person can be wrong
+
+- An assignment posted by a student shows **who posted it** and a confirm
+  control: "I have this too". The count sits next to it: "3 classmates
+  confirmed".
+- An unconfirmed student post (count 0) is marked as such, quietly — it is
+  information, not an alarm. One classmate confirming is what turns it from
+  one person's claim into the class's.
+- The person who posted it counts as the first confirmation; they obviously
+  have it.
+- Teacher-posted assignments show no confirm control: there is nothing to
+  corroborate.
+
+## 4. Fixing and removing
+
+- The poster can edit the title and the due date, and can delete it. Nobody
+  else can. An edit is a correction, so it changes what every classmate sees —
+  that is the point.
+- Deleting removes it for the class. Confirmations go with it.
+- A student's own tick (done) is untouched by any of this: it stays private.
+
+## Done when
+
+- The "due dates, not answers" line is on screen where class posts are made
+- One new table and its policies, as SQL that runs on the existing database
+- The box can post to a class, defaulting to Just me, and says why when it can't
+- A class post shows its author and its confirmation count, and can be confirmed
+- Only the poster can edit or delete; deleting takes confirmations with it
+- Works in demo mode, where there is no database, and degrades to one honest
+  line if the table is missing rather than breaking the page
+- Tests with the flag off and on; no console errors; phone budget from 2b holds
+- Merged to `main`, both branches pushed, **live on duesis.com** — verified by
+  the bundle name changing
+- The report ends with the SQL to run and whether the live site needs it
 
 ---
 

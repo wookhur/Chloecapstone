@@ -9,6 +9,7 @@ import { accent, subjectColor } from '../lib/subjectColor';
 import { displayName } from '../lib/names';
 import { buildICS, downloadICS } from '../lib/ical';
 import { parseQuickAdd, quickTitle } from '../lib/quickAdd';
+import { othersConfirmed, studentPoster } from '../lib/classPosts';
 import {
   NIGHT_BEFORE_HOUR,
   disableNotifications,
@@ -26,7 +27,7 @@ import {
 import Icon, { type IconName } from '../components/Icon';
 
 export default function CalendarPage() {
-  const { currentUser, assignments, calendarEvents, classById, myClassIds, refresh, isDone } = useApp();
+  const { currentUser, assignments, calendarEvents, classById, profileById, myClassIds, refresh, isDone, classPostingAvailable, confirmations } = useApp();
   const [selected, setSelected] = useState<Assignment | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -142,6 +143,10 @@ export default function CalendarPage() {
         <QuickAdd
           ownerId={currentUser.id}
           classes={myCourses}
+          // Only students post for their class; a teacher's class work goes
+          // through the teacher tools, as before.
+          canPostToClass={currentUser.role === 'student'}
+          classPostingAvailable={classPostingAvailable}
           fallbackDate={quickDate}
           open={quickOpen}
           focusKey={quickFocus}
@@ -193,6 +198,15 @@ export default function CalendarPage() {
         onAddOnDate={openQuickAdd}
         // Only students tick work off, so only they can have anything overdue.
         isDone={currentUser.role === 'student' ? isDone : undefined}
+        postLabel={(a) => {
+          const poster = studentPoster(a, profileById);
+          if (!poster) return null;
+          const from = `from ${poster.id === currentUser.id ? 'you' : displayName(poster)}`;
+          // Quietly: information, not an alarm.
+          return classPostingAvailable && othersConfirmed(a.id, confirmations) === 0
+            ? `${from}, unconfirmed`
+            : from;
+        }}
         toolbar={toolbar}
         onExport={exportCalendar}
       />
@@ -203,7 +217,13 @@ export default function CalendarPage() {
             <h2>Selected assignment</h2>
             <button className="btn ghost small" onClick={() => setSelected(null)}>Clear</button>
           </div>
-          <AssignmentCard assignment={selected} cls={classById(selected.class_id)} />
+          <SelectedAssignment
+            key={selected.id}
+            assignment={selected}
+            // Only the student who posted it may fix or remove it.
+            isPoster={studentPoster(selected, profileById)?.id === currentUser.id}
+            onChanged={(a) => setSelected(a)}
+          />
         </div>
       )}
 
@@ -230,6 +250,95 @@ export default function CalendarPage() {
       {/* Below the calendar: it's set once, so it shouldn't cost the fold. */}
       {currentUser.role === 'student' && <NightBefore />}
     </div>
+  );
+}
+
+/**
+ * The selected assignment's card. For the student who posted it for the class
+ * it also has Edit and Delete. An edit is a correction, so it changes what
+ * every classmate sees: that is the point. Deleting removes it for the class,
+ * and its confirmations go with it; each student's own tick stays private.
+ */
+function SelectedAssignment({
+  assignment,
+  isPoster,
+  onChanged,
+}: {
+  assignment: Assignment;
+  isPoster: boolean;
+  onChanged: (a: Assignment | null) => void;
+}) {
+  const { classById, refresh } = useApp();
+  const cls = classById(assignment.class_id);
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [title, setTitle] = useState(assignment.title);
+  const [due, setDue] = useState(assignment.due_date);
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    if (!title.trim() || !due) return;
+    setBusy(true);
+    try {
+      const updated = await repo.updateAssignment(assignment.id, { title: title.trim(), due_date: due });
+      await refresh();
+      setEditing(false);
+      onChanged(updated);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await repo.deleteAssignment(assignment.id);
+      await refresh();
+      onChanged(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <AssignmentCard
+        assignment={assignment}
+        cls={cls}
+        onEdit={isPoster && !editing ? () => { setEditing(true); setConfirmDelete(false); } : undefined}
+        onDelete={isPoster && !editing ? () => setConfirmDelete(true) : undefined}
+      />
+      {confirmDelete && (
+        <div className="card mt-2 row-between class-post-delete" role="alert">
+          <span>Delete it for everyone in {cls?.name ?? 'the class'}?</span>
+          <div className="inline gap-1">
+            <button className="btn ghost small" onClick={() => setConfirmDelete(false)}>Keep it</button>
+            <button className="btn danger small" disabled={busy} onClick={remove}>Delete for the class</button>
+          </div>
+        </div>
+      )}
+      {editing && (
+        <div className="card mt-2">
+          <div className="inline form-row">
+            <div className="field">
+              <label>Title</label>
+              <input aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
+            </div>
+            <div className="field w-date">
+              <label>Due</label>
+              <input aria-label="Due" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+            </div>
+          </div>
+          <div className="row-between">
+            <span className="muted text-xs">A correction: everyone in {cls?.name ?? 'the class'} sees the change.</span>
+            <div className="inline gap-1">
+              <button className="btn ghost small" onClick={() => { setEditing(false); setTitle(assignment.title); setDue(assignment.due_date); }}>Cancel</button>
+              <button className="btn small" disabled={busy || !title.trim() || !due} onClick={save}>Save</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -493,6 +602,8 @@ const previewDate = (iso: string) =>
 function QuickAdd({
   ownerId,
   classes,
+  canPostToClass,
+  classPostingAvailable,
   fallbackDate,
   open,
   focusKey,
@@ -502,6 +613,8 @@ function QuickAdd({
 }: {
   ownerId: string;
   classes: ClassInfo[];
+  canPostToClass: boolean;
+  classPostingAvailable: boolean;
   fallbackDate: string;
   open: boolean;
   focusKey: number;
@@ -513,6 +626,9 @@ function QuickAdd({
   // What the student set by hand wins over the parse until the line is cleared.
   const [dateOverride, setDateOverride] = useState<string | null>(null);
   const [courseOverride, setCourseOverride] = useState<string | null | undefined>(undefined);
+  // Just me by default: the quieter mistake is a private note, not a wrong
+  // date sent to thirty people.
+  const [audience, setAudience] = useState<'me' | 'class'>('me');
   const [busy, setBusy] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -534,25 +650,49 @@ function QuickAdd({
   const cls = classes.find((c) => c.id === classId);
   const title = quickTitle(parsed.title, cls);
   const typed = text.trim().length > 0;
+  // A class post needs a class: one of the student's own, matched or picked.
+  const classUnavailable = !classPostingAvailable
+    ? "Posting for your class isn't switched on here yet."
+    : !cls
+      ? 'My class needs one of your courses: name it, or pick it above.'
+      : null;
+  const toClass = canPostToClass && audience === 'class' && !classUnavailable && cls;
 
   const reset = () => {
     setText('');
     setDateOverride(null);
     setCourseOverride(undefined);
+    setAudience('me');
   };
 
   const submit = async () => {
     if (!parsed.title || busy) return;
     setBusy(true);
     try {
-      await repo.createCalendarEvent({
-        owner_id: ownerId,
-        title,
-        date,
-        category: 'event',
-        note: null,
-        created_by: ownerId, // personal — added by the owner
-      });
+      if (toClass) {
+        // A real assignment for the class, so it lands on every enrolled
+        // student's calendar exactly like a teacher's. created_by is the
+        // student, which is all that marks it as a class post.
+        await repo.createAssignment({
+          class_id: cls.id,
+          title: parsed.title,
+          description: null,
+          assigned_date: today(),
+          due_date: date,
+          type: 'homework',
+          link: null,
+          created_by: ownerId,
+        });
+      } else {
+        await repo.createCalendarEvent({
+          owner_id: ownerId,
+          title,
+          date,
+          category: 'event',
+          note: null,
+          created_by: ownerId, // personal — added by the owner
+        });
+      }
       reset();
       onClose();
       await onAdded();
@@ -583,7 +723,7 @@ function QuickAdd({
           }}
         />
         <button type="submit" className="btn small" disabled={!parsed.title || busy}>
-          {busy ? 'Adding…' : 'Add'}
+          {busy ? 'Adding…' : toClass ? 'Post' : 'Add'}
         </button>
         <button
           type="button"
@@ -636,6 +776,38 @@ function QuickAdd({
             {parsed.title ? `“${parsed.title}”` : <em>type what it is</em>}
           </span>
         </p>
+      )}
+
+      {typed && canPostToClass && (
+        <div className="quick-add-audience">
+          <div className="toggle-group" role="group" aria-label="Who gets this">
+            <button
+              type="button"
+              className={'toggle' + (!toClass ? ' on' : '')}
+              aria-pressed={!toClass}
+              onClick={() => setAudience('me')}
+            >
+              Just me
+            </button>
+            <button
+              type="button"
+              className={'toggle' + (toClass ? ' on' : '')}
+              aria-pressed={Boolean(toClass)}
+              disabled={Boolean(classUnavailable)}
+              onClick={() => setAudience('class')}
+            >
+              My class
+            </button>
+          </div>
+          {classUnavailable ? (
+            <span className="quick-add-why">{classUnavailable}</span>
+          ) : toClass ? (
+            <span className="quick-add-why">Everyone in {cls.name} gets this, with your name on it.</span>
+          ) : null}
+          {/* Said where the post is made, because a school that hears
+              "students post the homework" will ask, and this is the answer. */}
+          {toClass && <p className="quick-add-honest">Class posts share due dates, not answers.</p>}
+        </div>
       )}
     </div>
   );

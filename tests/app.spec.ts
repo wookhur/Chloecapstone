@@ -211,6 +211,148 @@ test.describe('calendar', () => {
     await expect(page.locator('.card input[aria-label="Date"]')).toHaveValue(isoDate(1));
   });
 
+  test('the box posts to the class only when asked, and the class sees it with the poster\'s name', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const box = page.locator('.quick-add');
+    await box.locator('input[aria-label="Add to your calendar"]').fill('Math worksheet 4.5 due tomorrow');
+
+    // Just me is the default; My class is there because a course matched.
+    const justMe = box.getByRole('button', { name: 'Just me' });
+    const myClass = box.getByRole('button', { name: 'My class' });
+    await expect(justMe).toHaveAttribute('aria-pressed', 'true');
+    await expect(box.locator('.quick-add-honest')).toHaveCount(0);
+    await expect(myClass).toBeEnabled();
+    await myClass.click();
+    await expect(box).toContainText('Everyone in Algebra II gets this');
+    // Where a class post is made, it says what it is (and only there).
+    await expect(box.locator('.quick-add-honest')).toHaveText('Class posts share due dates, not answers.');
+    await box.getByRole('button', { name: 'Post', exact: true }).click();
+
+    // A real assignment: a pastel bar, not a grey event, and no course suffix.
+    const mine = page.locator('.calendar-item.is-assignment', { hasText: 'worksheet 4.5' });
+    await expect(mine).toBeVisible();
+    await expect(page.locator('.calendar-item.is-event', { hasText: 'worksheet 4.5' })).toHaveCount(0);
+
+    // Leo is in Algebra II too: it is on his calendar, under Mina's name.
+    await signInAs(page, USERS.leo);
+    await mine.click();
+    await expect(page.locator('.section:has-text("Selected assignment")')).toContainText('Posted for the class by Mina Kim');
+
+    // Jay isn't in Algebra II, so it isn't on his.
+    await signInAs(page, USERS.jay);
+    await expect(page.locator('.calendar-item', { hasText: 'worksheet 4.5' })).toHaveCount(0);
+  });
+
+  test('a class post shows who posted it and how many have it, and classmates can confirm', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    // Leo posted this for Algebra II; Zoe has confirmed it. Leo counts too.
+    await page.click('.calendar-item.is-assignment:has-text("Bring graph paper")');
+    const card = page.locator('.section:has-text("Selected assignment")');
+    await expect(card.locator('.class-post-by')).toHaveText(/Posted for the class by Leo Fontaine · 2 classmates confirmed/);
+
+    const confirm = card.getByRole('checkbox', { name: 'I have this too' });
+    await confirm.check();
+    await expect(card.locator('.class-post-count')).toHaveText('3 classmates confirmed');
+    await confirm.uncheck();
+    await expect(card.locator('.class-post-count')).toHaveText('2 classmates confirmed');
+
+    // The poster has nothing to confirm.
+    await signInAs(page, USERS.leo);
+    await page.click('.calendar-item.is-assignment:has-text("Bring graph paper")');
+    await expect(card.locator('.class-post-by')).toContainText('Posted for the class by you');
+    await expect(card.getByRole('checkbox', { name: 'I have this too' })).toHaveCount(0);
+
+    // A teacher's assignment has nothing to corroborate.
+    await page.click('.calendar-item.is-assignment:has-text("Unit 4 quiz")');
+    await expect(card.locator('.class-post')).toHaveCount(0);
+  });
+
+  test('a fresh class post is marked unconfirmed until a classmate confirms it', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const box = page.locator('.quick-add');
+    await box.locator('input[aria-label="Add to your calendar"]').fill('Math ruler and compass tomorrow');
+    await box.getByRole('button', { name: 'My class' }).click();
+    await box.getByRole('button', { name: 'Post', exact: true }).click();
+
+    const item = page.locator('.calendar-item.is-assignment', { hasText: 'ruler and compass' });
+    await expect(item).toHaveAttribute('title', /from you, unconfirmed/);
+    await item.click();
+    await expect(page.locator('.class-post-count')).toHaveText('Unconfirmed');
+
+    await signInAs(page, USERS.zoe);
+    await item.click();
+    await page.getByRole('checkbox', { name: 'I have this too' }).check();
+    await expect(page.locator('.class-post-count')).toHaveText('2 classmates confirmed');
+    await expect(item).toHaveAttribute('title', /from Mina Kim$/);
+  });
+
+  test('only the poster can correct or delete a class post, and it changes for everyone', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const box = page.locator('.quick-add');
+    await box.locator('input[aria-label="Add to your calendar"]').fill('Math worksheet 4.6 tomorrow');
+    await box.getByRole('button', { name: 'My class' }).click();
+    await box.getByRole('button', { name: 'Post', exact: true }).click();
+    const card = page.locator('.section:has-text("Selected assignment")');
+
+    // A classmate confirms it and ticks it done; neither lets them change it.
+    await signInAs(page, USERS.zoe);
+    await page.click('.calendar-item.is-assignment:has-text("worksheet 4.6")');
+    await card.getByRole('checkbox', { name: 'I have this too' }).check();
+    await expect(card.locator('button:has-text("Edit")')).toHaveCount(0);
+    await expect(card.locator('button:has-text("Delete")')).toHaveCount(0);
+    // Nor a teacher's assignment.
+    await page.click('.calendar-item.is-assignment:has-text("Unit 4 quiz")');
+    await expect(card.locator('button:has-text("Edit")')).toHaveCount(0);
+
+    // The poster corrects the title and date: a correction everyone sees.
+    await signInAs(page, USERS.mina);
+    await page.click('.calendar-item.is-assignment:has-text("worksheet 4.6")');
+    await card.locator('button:has-text("Edit")').click();
+    await card.locator('input[aria-label="Title"]').fill('Worksheet 4.6, odd problems only');
+    await card.locator('input[aria-label="Due"]').fill(isoDate(2));
+    await card.locator('button:has-text("Save")').click();
+    await expect(card).toContainText('Worksheet 4.6, odd problems only');
+    await expect(card.locator('.class-post-count')).toHaveText('2 classmates confirmed');
+
+    await signInAs(page, USERS.zoe);
+    await expect(page.locator('.calendar-item.is-assignment', { hasText: 'odd problems only' })).toBeVisible();
+    await expect(page.locator('.calendar-item', { hasText: 'Math worksheet 4.6' })).toHaveCount(0);
+
+    // Deleting asks once, then removes it for the class.
+    await signInAs(page, USERS.mina);
+    await page.click('.calendar-item.is-assignment:has-text("odd problems only")');
+    await card.locator('button:has-text("Delete")').click();
+    await expect(card.locator('.class-post-delete')).toContainText('Delete it for everyone in Algebra II?');
+    await card.locator('button:has-text("Delete for the class")').click();
+    await expect(page.locator('.calendar-item', { hasText: 'odd problems only' })).toHaveCount(0);
+    await signInAs(page, USERS.zoe);
+    await expect(page.locator('.calendar-item', { hasText: 'odd problems only' })).toHaveCount(0);
+  });
+
+  test('My class is unavailable without one of your courses, and says why', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const box = page.locator('.quick-add');
+    await box.locator('input[aria-label="Add to your calendar"]').fill('Chemistry flashcards Friday');
+    await expect(box.getByRole('button', { name: 'My class' })).toBeDisabled();
+    await expect(box.locator('.quick-add-why')).toHaveText('My class needs one of your courses: name it, or pick it above.');
+    // Picking a course makes it available.
+    await box.locator('select[aria-label="Course"]').selectOption('c-bio');
+    await expect(box.getByRole('button', { name: 'My class' })).toBeEnabled();
+  });
+
+  test('teachers get no Just me / My class choice', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.anderson);
+    await page.locator('.quick-add input[aria-label="Add to your calendar"]').fill('Grade quizzes Friday');
+    await expect(page.locator('.quick-add-preview')).toBeVisible();
+    await expect(page.locator('.quick-add-audience')).toHaveCount(0);
+  });
+
   test('a repeat writes one dated item per week, says how many first, and deletes one at a time', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);

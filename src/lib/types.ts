@@ -77,6 +77,18 @@ export interface Assignment {
 }
 
 /**
+ * A classmate saying "I have this too" about an assignment another student
+ * posted for the class. One row per student per assignment. The poster never
+ * has a row: posting it is their confirmation.
+ */
+export interface AssignmentConfirmation {
+  id: string;
+  assignment_id: string;
+  student_id: string;
+  created_at: string;
+}
+
+/**
  * A student ticking their own checklist. Private to that student and never a
  * grade — teachers don't see it. It exists so the app can replace the paper
  * planner students are already crossing things off in.
