@@ -8,7 +8,6 @@ import {
   toISODate,
   type CalendarCell,
 } from '../lib/dates';
-import { accent } from '../lib/subjectColor';
 import { pastelVars, subjectPastel } from '../lib/subjectPastel';
 import {
   CALENDAR_CATEGORIES,
@@ -153,7 +152,8 @@ export default function Calendar({
                   key: a.id,
                   color: subjectPastel(classById(a.class_id)?.subject).text,
                 })),
-                ...es.map((e) => ({ key: e.id, color: categoryStyle(e.category).color })),
+                // Events are neutral here too, matching their grey bars on desktop.
+                ...es.map((e) => ({ key: e.id, color: 'var(--cal-ink)' })),
               ].slice(0, MAX_DOTS);
               const selected = cell.iso === selectedDay;
               return (
@@ -242,7 +242,6 @@ export default function Calendar({
                         <button
                           key={e.id}
                           className="calendar-item is-event"
-                          style={accent(s.color)}
                           title={`${s.label} · ${e.title}`}
                           onClick={() => onSelectEvent?.(e)}
                         >
@@ -276,7 +275,7 @@ export default function Calendar({
           </div>
 
           <p className="meta calendar-caption">
-            Filled bars are course assignments; outlined ones with an icon are events you
+            Coloured bars are course assignments; grey ones with an icon are events you
             added. Use the <strong>+</strong> on any day to add one.
           </p>
         </>
@@ -345,7 +344,6 @@ function DayList({
               <button
                 key={e.id}
                 className="calendar-item is-event is-row"
-                style={accent(s.color)}
                 onClick={() => onSelectEvent?.(e)}
               >
                 <Icon name={s.icon as IconName} size="1em" />
