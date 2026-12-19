@@ -1066,6 +1066,13 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   .calendar-head { margin-bottom: var(--space-2); }
   .calendar-toolbar { align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
   .calendar-actions { display: none; }
+  /* The chips have the row to themselves. Running it out to the screen's
+     right edge (through the page's 0.9rem side padding) makes the cut-off
+     chip read as "more this way" rather than as clipped. */
+  .calendar-page .cal-legend {
+    margin-right: -0.9rem; padding-right: 0.9rem; scroll-padding-inline: 0 0.9rem;
+    max-width: none; /* the shared scroll rule caps it at 100% */
+  }
   .calendar-form-cancel { display: inline-flex; }
   .toolbar .select { width: 100%; }
 

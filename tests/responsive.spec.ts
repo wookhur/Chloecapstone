@@ -77,8 +77,15 @@ test.describe('phone layout', () => {
     const firstRowBottom = await page.$eval('.calendar-cell', (e) => e.getBoundingClientRect().bottom);
     const tabBarTop = await page.$eval('.global-rail', (e) => e.getBoundingClientRect().top);
     expect(firstRowBottom).toBeLessThan(tabBarTop);
-    // Course chips stay on one row and scroll sideways rather than wrapping.
+    // Course chips stay on one row and scroll sideways rather than wrapping,
+    // with the row to themselves, running out to the screen's right edge.
     expect(await page.$eval('.cal-legend', (e) => getComputedStyle(e).flexWrap)).toBe('nowrap');
+    const chips = await page.$eval('.cal-legend', (e) => ({
+      scrolls: e.scrollWidth > e.clientWidth,
+      right: Math.round(e.getBoundingClientRect().right),
+    }));
+    expect(chips.scrolls).toBe(true);
+    expect(chips.right).toBe(375);
   });
 
   test('no action buttons above the grid; adding goes through the day list', async ({ page }) => {
