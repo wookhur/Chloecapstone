@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { switchedOff } from './helpers';
+import { USERS, signInAs, switchedOff } from './helpers';
 
 const PAGES = [
   '/dashboard',
@@ -86,6 +86,25 @@ test.describe('phone layout', () => {
     }));
     expect(chips.scrolls).toBe(true);
     expect(chips.right).toBe(375);
+  });
+
+  test('a day with overdue work shows its date number in red', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    // Overdue and not done: red numeral at weight 500, and not faded with the
+    // rest of the past, since a 5px dot can't say "overdue" on its own.
+    const overdueDay = page.locator('.calendar-cell.has-overdue:not(.today)').first();
+    await expect(overdueDay).toHaveAttribute('aria-label', /overdue work/);
+    const date = overdueDay.locator('.calendar-date');
+    await expect(date).toHaveCSS('color', 'rgb(192, 57, 47)'); // #C0392F
+    await expect(date).toHaveCSS('font-weight', '500');
+    await expect(date).toHaveCSS('opacity', '1');
+    // An ordinary past day keeps its faded grey numeral.
+    const plainPast = page.locator('.calendar-cell.is-past:not(.has-overdue)').first();
+    await expect(plainPast.locator('.calendar-date')).not.toHaveCSS('color', 'rgb(192, 57, 47)');
+    // Teachers don't tick work off, so nothing is ever overdue for them.
+    await signInAs(page, USERS.anderson);
+    await expect(page.locator('.calendar-cell.has-overdue')).toHaveCount(0);
   });
 
   test('no action buttons above the grid; adding goes through the day list', async ({ page }) => {

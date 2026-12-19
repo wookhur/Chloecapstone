@@ -203,12 +203,14 @@ export default function Calendar({
                 ...es.map((e) => ({ key: e.id, color: 'var(--cal-ink)', className: '' })),
               ].slice(0, MAX_DOTS);
               const selected = cell.iso === selectedDay;
+              // A 5px dot can't carry "overdue", so the day's numeral does.
+              const hasOverdue = as.some((a) => assignmentState(a, cell.isPast, isDone).overdue);
               return (
                 <button
                   key={cell.iso}
-                  className={cellClass(cell) + (selected ? ' is-selected' : '')}
+                  className={cellClass(cell) + (selected ? ' is-selected' : '') + (hasOverdue ? ' has-overdue' : '')}
                   aria-pressed={selected}
-                  aria-label={`${longDate(cell.iso)}, ${count === 0 ? 'nothing due' : `${count} item${count === 1 ? '' : 's'}`}`}
+                  aria-label={`${longDate(cell.iso)}, ${count === 0 ? 'nothing due' : `${count} item${count === 1 ? '' : 's'}`}${hasOverdue ? ', overdue work' : ''}`}
                   onClick={() => setSelectedDay(cell.iso)}
                 >
                   <span className="calendar-date">{cell.date.getDate()}</span>

@@ -617,6 +617,12 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .calendar-grid.is-compact .is-selected:not(.today) .calendar-date {
   background: #ecedf0; color: var(--ink); font-weight: 500;
 }
+/* Overdue, unfinished work on a phone: the dot is too small to say it, so the
+   date number does, in red at full strength even on a faded past day. Today's
+   blue circle wins if a day is both. */
+.calendar-grid.is-compact .has-overdue:not(.today) .calendar-date {
+  color: #c0392f; font-weight: 500; opacity: 1;
+}
 .calendar-dots { display: flex; gap: 3px; height: 5px; }
 .calendar-dot { width: 5px; height: 5px; border-radius: 50%; }
 
