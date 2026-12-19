@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   MONTH_NAMES,
   WEEKDAY_NAMES,
@@ -30,6 +30,8 @@ interface Props {
    * leave it out for anyone else and nothing is ever shown as overdue.
    */
   isDone?: (assignmentId: string) => boolean;
+  /** The page's own controls (filters, actions), placed between the month row and the grid. */
+  toolbar?: ReactNode;
 }
 
 /**
@@ -98,6 +100,7 @@ export default function Calendar({
   onSelectEvent,
   onAddOnDate,
   isDone,
+  toolbar,
 }: Props) {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
@@ -153,31 +156,22 @@ export default function Calendar({
 
   return (
     <div className="calendar">
-      {isPhone ? (
-        // Phone: month on the left, small controls on the right, all on one line
-        // so the grid starts as high up the screen as it can.
-        <div className="calendar-head is-compact">
-          <h2>{MONTH_NAMES[month]} {year}</h2>
-          <div className="calendar-nav">
-            <button className="btn ghost small" onClick={goToday}>Today</button>
-            <button className="btn ghost small calendar-arrow" aria-label="Previous month" onClick={() => step(-1)}>
-              <Icon name="chevron-left" />
-            </button>
-            <button className="btn ghost small calendar-arrow" aria-label="Next month" onClick={() => step(1)}>
-              <Icon name="chevron-right" />
-            </button>
-          </div>
+      {/* One pattern on every screen: the month on the left as the page's
+          heading, Today and the arrows on the right. Only the sizes change. */}
+      <div className="calendar-head">
+        <h1 className="calendar-month">{MONTH_NAMES[month]} {year}</h1>
+        <div className="calendar-nav">
+          <button className="btn ghost small" onClick={goToday}>Today</button>
+          <button className="btn ghost small calendar-arrow" aria-label="Previous month" title="Previous month" onClick={() => step(-1)}>
+            <Icon name="chevron-left" />
+          </button>
+          <button className="btn ghost small calendar-arrow" aria-label="Next month" title="Next month" onClick={() => step(1)}>
+            <Icon name="chevron-right" />
+          </button>
         </div>
-      ) : (
-        <div className="calendar-head">
-          <button className="btn ghost small" onClick={() => step(-1)}>‹ Prev</button>
-          <div className="inline gap-2">
-            <h2>{MONTH_NAMES[month]} {year}</h2>
-            <button className="btn secondary small" onClick={goToday}>Today</button>
-          </div>
-          <button className="btn ghost small" onClick={() => step(1)}>Next ›</button>
-        </div>
-      )}
+      </div>
+
+      {toolbar}
 
       {isPhone ? (
         <>

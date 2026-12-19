@@ -55,6 +55,17 @@ test.describe('calendar', () => {
     await expect(event).toHaveCSS('border-top-width', '0px');
   });
 
+  test('the month is the page heading, with Today and arrows beside it', async ({ page }) => {
+    await page.goto('/calendar');
+    // No "Calendar" title above it: the calendar is the app.
+    await expect(page.locator('h1')).toHaveCount(1);
+    await expect(page.locator('h1')).toHaveText(/^[A-Z][a-z]+ \d{4}$/);
+    const nav = page.locator('.calendar-head .calendar-nav');
+    await expect(nav.locator('button:has-text("Today")')).toBeVisible();
+    await expect(nav.locator('button[aria-label="Previous month"]')).toBeVisible();
+    await expect(nav.locator('button[aria-label="Next month"]')).toBeVisible();
+  });
+
   test('past days are dimmed and today is not', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);

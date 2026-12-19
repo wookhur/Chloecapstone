@@ -65,35 +65,60 @@ export default function CalendarPage() {
     setSelectedEvent(null);
   };
 
-  return (
-    <div className="calendar-page">
-      <div className="page-head">
-        <div className="row-between">
-          <div>
-            <h1>Calendar</h1>
-            <p>Your course assignments plus anything you add yourself.</p>
-          </div>
-          <div className="inline gap-1">
-            {/* On a phone the label is hidden and this becomes a quiet icon
-                button; aria-label keeps its name the same either way. */}
+  // Everything the page puts above the grid besides the month row: the course
+  // chips and the two actions on one line, then the add-event form when open.
+  const toolbar = (
+    <>
+      <div className="calendar-toolbar">
+        {myCourses.length > 0 ? (
+          <div className="cal-legend">
             <button
-              className="btn secondary small calendar-export"
-              onClick={exportCalendar}
-              aria-label="Export (.ics)"
-              title="Export (.ics)"
+              className={`legend-chip ${courseFilter === 'all' ? 'on' : ''}`}
+              onClick={() => setCourseFilter('all')}
             >
-              <Icon name="upload" /> <span className="calendar-export-label">Export (.ics)</span>
+              All my courses
             </button>
-            <button
-              className={`btn small ${showForm ? "secondary" : ""}`}
-              onClick={() => {
-                setFormDate(today());
-                setShowForm((v) => !v);
-              }}
-            >
-              {showForm ? 'Cancel' : '+ Add event'}
-            </button>
+            {myCourses.map((c) => {
+              const color = subjectColor(c.subject);
+              const active = courseFilter === c.id;
+              return (
+                <button
+                  key={c.id}
+                  className={`legend-chip ${active ? 'on' : ''}`}
+                  style={active
+                    ? { background: color, borderColor: color, color: '#fff' }
+                    : { borderColor: `${color}66`, color }}
+                  onClick={() => setCourseFilter(active ? 'all' : c.id)}
+                >
+                  <span className="legend-dot" style={{ background: active ? '#fff' : color }} />
+                  {c.name}
+                </button>
+              );
+            })}
           </div>
+        ) : (
+          <div className="cal-legend" />
+        )}
+        <div className="calendar-actions">
+          {/* On a phone the label is hidden and this becomes a quiet icon
+              button; aria-label keeps its name the same either way. */}
+          <button
+            className="btn secondary small calendar-export"
+            onClick={exportCalendar}
+            aria-label="Export (.ics)"
+            title="Export (.ics)"
+          >
+            <Icon name="upload" /> <span className="calendar-export-label">Export (.ics)</span>
+          </button>
+          <button
+            className={`btn small ${showForm ? "secondary" : ""}`}
+            onClick={() => {
+              setFormDate(today());
+              setShowForm((v) => !v);
+            }}
+          >
+            {showForm ? 'Cancel' : '+ Add event'}
+          </button>
         </div>
       </div>
 
@@ -108,54 +133,34 @@ export default function CalendarPage() {
         />
       )}
 
-      {myCourses.length > 0 && (
-        <div className="cal-legend">
-          <button
-            className={`legend-chip ${courseFilter === 'all' ? 'on' : ''}`}
-            onClick={() => setCourseFilter('all')}
-          >
-            All my courses
-          </button>
-          {myCourses.map((c) => {
-            const color = subjectColor(c.subject);
-            const active = courseFilter === c.id;
-            return (
-              <button
-                key={c.id}
-                className={`legend-chip ${active ? 'on' : ''}`}
-                style={active
-                  ? { background: color, borderColor: color, color: '#fff' }
-                  : { borderColor: `${color}66`, color }}
-                onClick={() => setCourseFilter(active ? 'all' : c.id)}
-              >
-                <span className="legend-dot" style={{ background: active ? '#fff' : color }} />
-                {c.name}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {myClassIds.length === 0 && myEvents.length === 0 ? (
-        <div className="empty">
-          Nothing on your calendar yet. Add an event above
+      {/* The calendar still shows when it's empty: opening the app should
+          always show a calendar. This just says how to fill it. */}
+      {myClassIds.length === 0 && myEvents.length === 0 && (
+        <div className="empty calendar-empty">
+          Nothing on your calendar yet. Add an event
           {currentUser.role === 'student' && (
             <>, or <Link to="/courses/browse">pick your classes <Icon name="arrow-right" size="0.9em" /></Link></>
           )}
           .
         </div>
-      ) : (
-        <Calendar
-          assignments={mine}
-          events={myEvents}
-          classById={classById}
-          onSelectAssignment={(a) => { setSelected(a); setSelectedEvent(null); }}
-          onSelectEvent={(e) => { setSelectedEvent(e); setSelected(null); }}
-          onAddOnDate={openAddForm}
-          // Only students tick work off, so only they can have anything overdue.
-          isDone={currentUser.role === 'student' ? isDone : undefined}
-        />
       )}
+    </>
+  );
+
+  // No page title: the calendar is the app, so its month name is the heading.
+  return (
+    <div className="calendar-page">
+      <Calendar
+        assignments={mine}
+        events={myEvents}
+        classById={classById}
+        onSelectAssignment={(a) => { setSelected(a); setSelectedEvent(null); }}
+        onSelectEvent={(e) => { setSelectedEvent(e); setSelected(null); }}
+        onAddOnDate={openAddForm}
+        // Only students tick work off, so only they can have anything overdue.
+        isDone={currentUser.role === 'student' ? isDone : undefined}
+        toolbar={toolbar}
+      />
 
       {selected && (
         <div className="section mt-5">
