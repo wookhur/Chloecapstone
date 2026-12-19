@@ -25,9 +25,8 @@ interface Props {
   onAddOnDate?: (iso: string) => void;
 }
 
-/** How many of each kind a day cell shows before collapsing behind "+N more". */
-const MAX_ASSIGNMENTS = 2;
-const MAX_EVENTS = 3;
+/** How many items a day cell shows before collapsing the rest behind "+N more". */
+const MAX_ITEMS = 4;
 
 const categoryStyle = (cat: CalendarEvent['category']) =>
   CALENDAR_CATEGORIES.find((c) => c.key === cat) ?? CALENDAR_CATEGORIES[0];
@@ -101,11 +100,11 @@ export default function Calendar({
           const dayAssignments = assignmentsByDay.get(cell.iso) ?? [];
           const dayEvents = eventsByDay.get(cell.iso) ?? [];
           const expanded = expandedDay === cell.iso;
-          // Each list has its own cap, so count what is actually rendered.
-          const shownAssignments = expanded
-            ? dayAssignments
-            : dayAssignments.slice(0, MAX_ASSIGNMENTS);
-          const shownEvents = expanded ? dayEvents : dayEvents.slice(0, MAX_EVENTS);
+          // One shared cap across both kinds. Assignments come first, so homework
+          // is never the thing hidden behind "+N more" to make room for an event.
+          const room = expanded ? Infinity : MAX_ITEMS;
+          const shownAssignments = dayAssignments.slice(0, room);
+          const shownEvents = dayEvents.slice(0, Math.max(0, room - shownAssignments.length));
           const hidden =
             dayAssignments.length +
             dayEvents.length -
