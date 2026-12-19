@@ -289,6 +289,50 @@ test.describe('calendar', () => {
     await expect(item).toHaveAttribute('title', /from Mina Kim$/);
   });
 
+  test('only the poster can correct or delete a class post, and it changes for everyone', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const box = page.locator('.quick-add');
+    await box.locator('input[aria-label="Add to your calendar"]').fill('Math worksheet 4.6 tomorrow');
+    await box.getByRole('button', { name: 'My class' }).click();
+    await box.getByRole('button', { name: 'Post', exact: true }).click();
+    const card = page.locator('.section:has-text("Selected assignment")');
+
+    // A classmate confirms it and ticks it done; neither lets them change it.
+    await signInAs(page, USERS.zoe);
+    await page.click('.calendar-item.is-assignment:has-text("worksheet 4.6")');
+    await card.getByRole('checkbox', { name: 'I have this too' }).check();
+    await expect(card.locator('button:has-text("Edit")')).toHaveCount(0);
+    await expect(card.locator('button:has-text("Delete")')).toHaveCount(0);
+    // Nor a teacher's assignment.
+    await page.click('.calendar-item.is-assignment:has-text("Unit 4 quiz")');
+    await expect(card.locator('button:has-text("Edit")')).toHaveCount(0);
+
+    // The poster corrects the title and date: a correction everyone sees.
+    await signInAs(page, USERS.mina);
+    await page.click('.calendar-item.is-assignment:has-text("worksheet 4.6")');
+    await card.locator('button:has-text("Edit")').click();
+    await card.locator('input[aria-label="Title"]').fill('Worksheet 4.6, odd problems only');
+    await card.locator('input[aria-label="Due"]').fill(isoDate(2));
+    await card.locator('button:has-text("Save")').click();
+    await expect(card).toContainText('Worksheet 4.6, odd problems only');
+    await expect(card.locator('.class-post-count')).toHaveText('2 classmates confirmed');
+
+    await signInAs(page, USERS.zoe);
+    await expect(page.locator('.calendar-item.is-assignment', { hasText: 'odd problems only' })).toBeVisible();
+    await expect(page.locator('.calendar-item', { hasText: 'Math worksheet 4.6' })).toHaveCount(0);
+
+    // Deleting asks once, then removes it for the class.
+    await signInAs(page, USERS.mina);
+    await page.click('.calendar-item.is-assignment:has-text("odd problems only")');
+    await card.locator('button:has-text("Delete")').click();
+    await expect(card.locator('.class-post-delete')).toContainText('Delete it for everyone in Algebra II?');
+    await card.locator('button:has-text("Delete for the class")').click();
+    await expect(page.locator('.calendar-item', { hasText: 'odd problems only' })).toHaveCount(0);
+    await signInAs(page, USERS.zoe);
+    await expect(page.locator('.calendar-item', { hasText: 'odd problems only' })).toHaveCount(0);
+  });
+
   test('My class is unavailable without one of your courses, and says why', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);

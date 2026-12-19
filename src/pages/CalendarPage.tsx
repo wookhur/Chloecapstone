@@ -217,7 +217,13 @@ export default function CalendarPage() {
             <h2>Selected assignment</h2>
             <button className="btn ghost small" onClick={() => setSelected(null)}>Clear</button>
           </div>
-          <AssignmentCard assignment={selected} cls={classById(selected.class_id)} />
+          <SelectedAssignment
+            key={selected.id}
+            assignment={selected}
+            // Only the student who posted it may fix or remove it.
+            isPoster={studentPoster(selected, profileById)?.id === currentUser.id}
+            onChanged={(a) => setSelected(a)}
+          />
         </div>
       )}
 
@@ -244,6 +250,95 @@ export default function CalendarPage() {
       {/* Below the calendar: it's set once, so it shouldn't cost the fold. */}
       {currentUser.role === 'student' && <NightBefore />}
     </div>
+  );
+}
+
+/**
+ * The selected assignment's card. For the student who posted it for the class
+ * it also has Edit and Delete. An edit is a correction, so it changes what
+ * every classmate sees: that is the point. Deleting removes it for the class,
+ * and its confirmations go with it; each student's own tick stays private.
+ */
+function SelectedAssignment({
+  assignment,
+  isPoster,
+  onChanged,
+}: {
+  assignment: Assignment;
+  isPoster: boolean;
+  onChanged: (a: Assignment | null) => void;
+}) {
+  const { classById, refresh } = useApp();
+  const cls = classById(assignment.class_id);
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [title, setTitle] = useState(assignment.title);
+  const [due, setDue] = useState(assignment.due_date);
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    if (!title.trim() || !due) return;
+    setBusy(true);
+    try {
+      const updated = await repo.updateAssignment(assignment.id, { title: title.trim(), due_date: due });
+      await refresh();
+      setEditing(false);
+      onChanged(updated);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await repo.deleteAssignment(assignment.id);
+      await refresh();
+      onChanged(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <AssignmentCard
+        assignment={assignment}
+        cls={cls}
+        onEdit={isPoster && !editing ? () => { setEditing(true); setConfirmDelete(false); } : undefined}
+        onDelete={isPoster && !editing ? () => setConfirmDelete(true) : undefined}
+      />
+      {confirmDelete && (
+        <div className="card mt-2 row-between class-post-delete" role="alert">
+          <span>Delete it for everyone in {cls?.name ?? 'the class'}?</span>
+          <div className="inline gap-1">
+            <button className="btn ghost small" onClick={() => setConfirmDelete(false)}>Keep it</button>
+            <button className="btn danger small" disabled={busy} onClick={remove}>Delete for the class</button>
+          </div>
+        </div>
+      )}
+      {editing && (
+        <div className="card mt-2">
+          <div className="inline form-row">
+            <div className="field">
+              <label>Title</label>
+              <input aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
+            </div>
+            <div className="field w-date">
+              <label>Due</label>
+              <input aria-label="Due" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+            </div>
+          </div>
+          <div className="row-between">
+            <span className="muted text-xs">A correction: everyone in {cls?.name ?? 'the class'} sees the change.</span>
+            <div className="inline gap-1">
+              <button className="btn ghost small" onClick={() => { setEditing(false); setTitle(assignment.title); setDue(assignment.due_date); }}>Cancel</button>
+              <button className="btn small" disabled={busy || !title.trim() || !due} onClick={save}>Save</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
