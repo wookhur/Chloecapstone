@@ -114,7 +114,7 @@ export default function Calendar({
           return (
             <div
               key={cell.iso}
-              className={`calendar-cell${cell.inMonth ? '' : ' muted-cell'}${cell.isToday ? ' today' : ''}`}
+              className={`calendar-cell${cell.inMonth ? '' : ' muted-cell'}${cell.isToday ? ' today' : ''}${cell.isPast ? ' is-past' : ''}`}
             >
               <div className="calendar-cell-head">
                 <span className="calendar-date">{cell.date.getDate()}</span>

@@ -11,6 +11,17 @@ test.describe('calendar', () => {
     await expect(page.locator('.calendar-item.is-event').first()).toBeVisible();
   });
 
+  test('past days are dimmed and today is not', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    // The whole cell's contents fade, pills included: the date and the list.
+    const pastCell = page.locator('.calendar-cell.is-past').first();
+    await expect(pastCell.locator('.calendar-cell-head')).toHaveCSS('opacity', '0.55');
+    await expect(pastCell.locator('.calendar-items')).toHaveCSS('opacity', '0.55');
+    await expect(page.locator('.calendar-cell.today')).not.toHaveClass(/is-past/);
+    await expect(page.locator('.calendar-cell.today .calendar-items')).toHaveCSS('opacity', '1');
+  });
+
   test('filtering by course narrows what is shown', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);

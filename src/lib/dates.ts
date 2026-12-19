@@ -76,6 +76,8 @@ export interface CalendarCell {
   iso: string;
   inMonth: boolean;
   isToday: boolean;
+  /** Before today. The grid dims these so the current week stands forward. */
+  isPast: boolean;
 }
 
 /** Build a 6-row (42-cell) month grid, Sunday-first, for the given month. */
@@ -89,11 +91,14 @@ export function monthGrid(year: number, month: number): CalendarCell[] {
   for (let i = 0; i < 42; i++) {
     const date = new Date(start);
     date.setDate(start.getDate() + i);
+    const iso = toISODate(date);
     cells.push({
       date,
-      iso: toISODate(date),
+      iso,
       inMonth: date.getMonth() === month,
-      isToday: toISODate(date) === todayISO,
+      isToday: iso === todayISO,
+      // YYYY-MM-DD strings sort the same way the dates do.
+      isPast: iso < todayISO,
     });
   }
   return cells;

@@ -528,6 +528,10 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   background: var(--cal-today); color: #fff; font-weight: 500;
 }
 .calendar-items { display: flex; flex-direction: column; gap: 4px; }
+/* Past days fade back, pills and all. Dimming the past is what makes the
+   current week come forward, without adding a highlight to anything. The
+   children fade rather than the cell, so the hairlines stay even. */
+.calendar-cell.is-past > * { opacity: 0.55; }
 
 /* An assignment is one filled bar: the pastel carries the subject, the text is
    a deeper tone of the same hue. No border, no dot. A personal event stays
