@@ -183,7 +183,7 @@ test.describe('on a Korean-locale browser', () => {
     expect(await page.evaluate(() => new Date(2026, 11, 19).toLocaleDateString(undefined, { month: 'long' }))).toBe('12월');
 
     const heading = page.locator('.calendar-day-head h3');
-    await expect(heading).toHaveText(/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) \d+ [A-Z][a-z]+$/);
+    await expect(heading).toHaveText(/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday), [A-Z][a-z]+ \d+$/);
 
     // The week list's seven headings, and the selected-event card, too.
     await page.click('.calendar-toolbar .calendar-view button:has-text("Week")');
@@ -192,7 +192,7 @@ test.describe('on a Korean-locale browser', () => {
     }
     await page.locator('.calendar-week-list .calendar-item.is-event').first().click();
     const card = page.locator('.section:has-text("Selected event")');
-    await expect(card).toContainText(/(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) \d+ [A-Z][a-z]{2}/);
+    await expect(card).toContainText(/(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday), [A-Z][a-z]{2,} \d+/);
     expect(await page.locator('.calendar-page').innerText()).not.toMatch(/[\u3131-\uD79D]/);
   });
 });

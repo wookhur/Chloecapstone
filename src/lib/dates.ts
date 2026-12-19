@@ -24,9 +24,10 @@ export function toISODate(d: Date): string {
 /**
  * The one locale every date the app shows is written in. Passing undefined
  * instead follows the browser, so a Korean phone read "12월 19일 토요일" in an
- * otherwise English app. Pinned, the app reads the same on any device.
+ * otherwise English app. Pinned, the app reads the same on any device. US
+ * order ("Sunday, December 13"): the school teaches a US curriculum.
  */
-export const DATE_LOCALE = 'en-GB';
+export const DATE_LOCALE = 'en-US';
 
 export function today(): string {
   return toISODate(new Date());
