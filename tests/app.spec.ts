@@ -15,9 +15,11 @@ test.describe('one app', () => {
     await expect(page.locator('.calendar-grid')).toBeVisible();
   });
 
-  test('the nav is Calendar and Courses, nothing else', async ({ page }) => {
+  test('the nav is Calendar and Classes, nothing else', async ({ page }) => {
     await page.goto('/calendar');
-    await expect(page.locator('.rail-item')).toHaveText([/Calendar/, /Courses/]);
+    await expect(page.locator('.rail-item')).toHaveText([/Calendar/, /Classes/]);
+    await page.click('.rail-item:has-text("Classes")');
+    await expect(page.locator('h1')).toHaveText('Classes');
   });
 
   test('no link leads into a switched-off feature', async ({ page }) => {
@@ -302,9 +304,9 @@ test.describe('resilience', () => {
   });
 
   test('a render crash shows a recoverable message, not a blank page', async ({ page }) => {
-    // Open Courses once so its lazy chunk is already loaded, then go back to
-    // the calendar. Courses and Calendar are in the nav with or without
-    // FEATURES.full, so this holds either way.
+    // Open the class list once so its lazy chunk is already loaded, then go
+    // back to the calendar. Both are in the nav with or without FEATURES.full
+    // (the class list is labelled Courses or Classes), so it goes by address.
     await page.goto('/courses');
     await page.locator('.data-table, .empty').first().waitFor();
     await page.click('.rail-item:has-text("Calendar")');
@@ -317,7 +319,7 @@ test.describe('resilience', () => {
       const proto = Array.prototype as unknown as { map: unknown };
       proto.map = () => { throw new Error('simulated render crash'); };
     });
-    await page.click('.rail-item:has-text("Courses")').catch(() => {});
+    await page.click('.rail-item[href="/courses"]').catch(() => {});
 
     await expect(page.locator('body')).toContainText('Something went wrong');
     await expect(page.locator('button:has-text("Reload")')).toBeVisible();

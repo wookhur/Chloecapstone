@@ -36,11 +36,11 @@ const STUDENT_TEACHER_NAV: NavItem[] = FEATURES.full
       { to: '/discussions', glyph: 'discussions', label: 'Discussions' },
       { to: '/homework', glyph: 'checklist', label: 'To Do' },
     ]
-  : // The calendar is the app; Courses stays because picking your classes is
+  : // The calendar is the app; Classes stays because picking your classes is
     // what puts anything on it.
     [
       { to: '/calendar', glyph: 'calendar', label: 'Calendar' },
-      { to: '/courses', glyph: 'courses', label: 'Courses' },
+      { to: '/courses', glyph: 'courses', label: 'Classes' },
     ];
 
 const COUNSELOR_NAV: NavItem[] = FEATURES.full

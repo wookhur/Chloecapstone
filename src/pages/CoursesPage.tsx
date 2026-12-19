@@ -21,7 +21,8 @@ export default function CoursesPage() {
   return (
     <div>
       <div className="page-head">
-        <h1>Courses</h1>
+        {/* Called Classes while the app is reduced, to match its nav item. */}
+        <h1>{FEATURES.full ? 'Courses' : 'Classes'}</h1>
         <p>{SCHOOL_YEAR} school year.</p>
       </div>
 
