@@ -243,6 +243,69 @@ test.describe('calendar', () => {
     await expect(lesson).toHaveCount(1);
   });
 
+  test('the night-before reminder is off by default and asks only when switched on', async ({ page }) => {
+    // A stand-in for the browser's Notification, recording what was asked and shown.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __asked: number; __shown: string[] };
+      w.__asked = 0;
+      w.__shown = [];
+      class FakeNotification {
+        static permission = 'default';
+        static async requestPermission() {
+          w.__asked++;
+          FakeNotification.permission = 'granted';
+          return 'granted';
+        }
+        constructor(title: string, opts?: { body?: string }) {
+          w.__shown.push(`${title}: ${opts?.body ?? ''}`);
+        }
+      }
+      (window as unknown as { Notification: unknown }).Notification = FakeNotification;
+    });
+    // The evening, so tomorrow's work is due "the night before".
+    const evening = new Date();
+    evening.setHours(19, 0, 0, 0);
+    await page.clock.setFixedTime(evening);
+
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const toggle = page.getByRole('switch', { name: 'Remind me the night before' });
+    await expect(toggle).not.toBeChecked();
+    await expect(page.locator('.night-before')).toContainText('Not an email or a phone push');
+    expect(await page.evaluate(() => (window as unknown as { __asked: number }).__asked)).toBe(0);
+
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    expect(await page.evaluate(() => (window as unknown as { __asked: number }).__asked)).toBe(1);
+    // Mina's only work due tomorrow is ticked off, so there's nothing to say.
+    const shown = () => page.evaluate(() => (window as unknown as { __shown: string[] }).__shown);
+    expect(await shown()).toEqual([]);
+
+    // Untick it and it becomes news.
+    await page.click('.calendar-item:has-text("Cell organelles reading")');
+    await page.locator('.section:has-text("Selected assignment") .done-check input').uncheck();
+    await expect.poll(shown).toEqual(['Due tomorrow: Cell organelles reading']);
+  });
+
+  test('if notifications are refused, the reminder switch goes back off and says so', async ({ page }) => {
+    await page.addInitScript(() => {
+      class Refused {
+        static permission = 'default';
+        static async requestPermission() {
+          Refused.permission = 'denied';
+          return 'denied';
+        }
+      }
+      (window as unknown as { Notification: unknown }).Notification = Refused;
+    });
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const toggle = page.getByRole('switch', { name: 'Remind me the night before' });
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(page.locator('.night-before-problem')).toContainText('blocked');
+  });
+
   test('a counseling meeting shows who scheduled it and cannot be deleted by the student', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);

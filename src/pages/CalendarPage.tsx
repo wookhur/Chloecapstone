@@ -10,6 +10,13 @@ import { displayName } from '../lib/names';
 import { buildICS, downloadICS } from '../lib/ical';
 import { parseQuickAdd, quickTitle } from '../lib/quickAdd';
 import {
+  NIGHT_BEFORE_HOUR,
+  disableNotifications,
+  enableNotifications,
+  notificationsEnabled,
+  notifyNightBefore,
+} from '../lib/reminders';
+import {
   CALENDAR_CATEGORIES,
   type Assignment,
   type CalendarEvent,
@@ -219,6 +226,73 @@ export default function CalendarPage() {
           />
         </div>
       )}
+
+      {/* Below the calendar: it's set once, so it shouldn't cost the fold. */}
+      {currentUser.role === 'student' && <NightBefore />}
+    </div>
+  );
+}
+
+const eveningHour = `${NIGHT_BEFORE_HOUR > 12 ? NIGHT_BEFORE_HOUR - 12 : NIGHT_BEFORE_HOUR} ${NIGHT_BEFORE_HOUR >= 12 ? 'pm' : 'am'}`;
+
+/**
+ * "Remind me the night before". Off until the student turns it on, and the
+ * browser is asked for permission at that moment, not when the page loads. If
+ * the answer is no, the switch goes back off and says why: it never looks on
+ * when it can't fire. It is a browser notification on this device, and the
+ * line under it says so rather than implying email or push.
+ */
+function NightBefore() {
+  const { assignments, myClassIds, isDone } = useApp();
+  const [on, setOn] = useState(notificationsEnabled);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  // Ticked-off work isn't news, so only unfinished work is passed along.
+  const unfinished = useMemo(() => {
+    const mine = new Set(myClassIds);
+    return assignments.filter((a) => mine.has(a.class_id) && !isDone(a.id));
+  }, [assignments, myClassIds, isDone]);
+
+  // Check now, then every few minutes, so a tab left open into the evening
+  // still fires. Each assignment is only ever mentioned once.
+  useEffect(() => {
+    if (!on) return;
+    const check = () => notifyNightBefore(unfinished);
+    check();
+    const timer = window.setInterval(check, 5 * 60_000);
+    return () => window.clearInterval(timer);
+  }, [on, unfinished]);
+
+  const toggle = async () => {
+    setProblem(null);
+    if (on) {
+      disableNotifications();
+      setOn(false);
+      return;
+    }
+    setBusy(true);
+    const result = await enableNotifications();
+    setBusy(false);
+    setOn(result === 'on');
+    if (result === 'denied') {
+      setProblem("Notifications are blocked for this site, so reminders are off. Allow them in your browser's site settings to use this.");
+    } else if (result === 'unsupported') {
+      setProblem("This browser can't show notifications, so reminders are off.");
+    }
+  };
+
+  return (
+    <div className="night-before">
+      <label className="switch-row">
+        <input type="checkbox" role="switch" checked={on} disabled={busy} onChange={toggle} />
+        Remind me the night before
+      </label>
+      {problem && <p className="night-before-problem" role="status">{problem}</p>}
+      <p className="meta">
+        A notification in this browser, from {eveningHour} the evening before, while Homework Hub
+        is open on this device. Not an email or a phone push.
+      </p>
     </div>
   );
 }

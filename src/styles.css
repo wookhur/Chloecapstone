@@ -542,6 +542,27 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .quick-sep { color: var(--ink-faint); }
 .quick-add-title { color: var(--ink); }
 .repeat-row { margin-bottom: var(--space-3); }
+
+/* "Remind me the night before": one switch under the calendar. */
+.night-before { margin-top: var(--space-5); }
+.night-before .meta { margin: var(--space-1) 0 0; }
+.night-before-problem { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--danger-ink); }
+.switch-row {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font-size: var(--text-sm); font-weight: 500; cursor: pointer;
+}
+input[role='switch'] {
+  appearance: none; flex: none; width: 34px; height: 20px; margin: 0;
+  border-radius: 999px; background: var(--line-strong); position: relative; cursor: pointer;
+  transition: background-color 0.15s var(--ease);
+}
+input[role='switch']::before {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+  border-radius: 50%; background: #fff; transition: transform 0.15s var(--ease);
+}
+input[role='switch']:checked { background: var(--cal-today, #4772fa); }
+input[role='switch']:checked::before { transform: translateX(14px); }
+input[role='switch']:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .repeat-summary { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--ink-soft); }
 .calendar-empty { margin-bottom: var(--space-3); }
 .calendar-grid {
@@ -1139,6 +1160,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   .quick-add-input { flex: 1 1 100%; min-height: var(--tap); font-size: 16px; } /* 16px: iOS won't zoom */
   .quick-add-cancel { display: inline-flex; margin-left: auto; }
   .quick-chip { min-height: var(--tap); }
+  .switch-row { min-height: var(--tap); }
   .toolbar .select { width: 100%; }
 
   .disc-toolbar { flex-direction: column; align-items: stretch; }

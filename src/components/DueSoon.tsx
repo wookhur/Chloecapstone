@@ -39,7 +39,7 @@ export default function DueSoon() {
       setRemindersOn(false);
       return;
     }
-    setRemindersOn(await enableNotifications());
+    setRemindersOn((await enableNotifications()) === 'on');
   };
 
   if (urgent.length === 0) {
