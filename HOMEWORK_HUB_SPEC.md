@@ -133,26 +133,120 @@ Export. Keep the phone trimming from Phase 1.
 
 ---
 
-# PHASE 3 — close the gap with TickTick (not yet)
+# PHASE 3 — close the gap with TickTick (build this)
 
-Timeboxed to two weeks. When the two weeks are up, move to Phase 4 with whatever
-is done — the differentiator must not be the thing that gets cut.
+Phase 2 and 2b are done and on `phase-2-one-app`. This continues from there.
 
-In priority order:
+The pitch is "TickTick's paid calendar, free." Right now that's only half true:
+we match the month view and the look, and we're missing four things students
+actually use. These four, in this order. Nothing else from TickTick.
 
-1. **Week view.** Homework runs on weeks; a month grid alone is cramped. A
-   month/week toggle on the existing header.
-2. **Natural-language entry.** "Math §4.3 due Friday" in one line instead of a
-   four-field form. This matters more than it looks: in Phase 4 students post
-   homework *for each other*, and nobody does that if it takes four fields.
-3. **Repeating assignments.** `weeklyDates()` in `src/lib/dates.ts` already
-   does the hard part — this is mostly UI.
-4. **Reminders.** `src/lib/reminders.ts` already exists; tidy rather than build.
+**Guardrails, same as before**
 
-**Deliberately not copied:** Pomodoro timer, habit tracker, kanban, Eisenhower
-matrix. They work the same whether or not homework is in the app, and each one
-costs a nav slot we just cleared. Nav stays at two — all four items above live
-inside the calendar.
+- Work on `phase-2-one-app` (Phase 2 and 2b are already on it). When all four
+  items below are done and the checks pass, **merge it to `main` and deploy to
+  duesis.com** — the student sees this live before Tuesday, so shipping is the
+  point. Push `main` and `claude/file-repo-push-8z5tyn` both, as before, and
+  confirm the live bundle changed before saying it's up.
+- Don't touch the database schema, auth, or `subjectColor()`. Everything here
+  works with the tables that exist. (The schema change belongs to Phase 4.)
+- `FEATURES.full` must still flip the old app back on, whole. Tests pass with the
+  flag both ways.
+- Nav stays at two. All four items below live inside the calendar page — if
+  something seems to need a third nav item, stop and ask.
+- One commit per numbered item. Screenshot `/calendar?demo` at 390×844 and
+  1440×900 after each.
+- Desktop and phone both matter. Phase 2b's phone budget holds: at 390×844 with
+  the demo banner, two day-list rows stay visible and tap targets stay ≥44px.
+
+---
+
+## 1. Week view
+
+A month grid shows 42 days and says almost nothing about any of them. Homework
+runs on weeks.
+
+- A **Month / Week toggle** on the right of the existing month row, left of
+  `Today` and the arrows. A segmented control, not two buttons.
+- Week view shows the seven days of one week as **columns on desktop**, each
+  column listing that day's assignments as the same pastel bars, with no
+  "+N more" cap — there is room.
+- **On a phone, week view is a list, not a grid**: seven day headings stacked
+  down the page, each with its items as full-width rows (reuse the day-list row
+  from Phase 2b). Seven 50px columns would repeat the mistake Phase 1 made.
+- `‹ ›` step by week in week view and by month in month view. `Today` jumps to
+  the week or month containing today, whichever view is open.
+- The chosen view **persists** across reloads (localStorage, one key).
+- Today, past-day dimming, the overdue red edge and the done strike-through all
+  behave exactly as they do in month view.
+
+## 2. Natural-language entry
+
+Today adding anything means four fields. In Phase 4 students post homework *for
+each other*, and nobody does that four fields at a time — so this is really
+Phase 4's groundwork, not a convenience.
+
+- One text box above the grid: *"Math §4.3 due Friday"* → parsed into title,
+  date, and course where it can be matched.
+- Use **chrono-node** for the date; don't hand-roll date parsing.
+- Match a course by name or subject word against the student's own enrolled
+  classes only (`myClassIds`). No match → no course, which is fine.
+- **Show the parse before it commits**: under the box, a line like
+  `Fri 9 Jan · Algebra II · "§4.3"` with the date and course as the chips the
+  student can correct. Never silently guess a date wrong.
+- No date found → default to today and say so in that preview line.
+- The existing four-field form stays, behind a "More options" link. This replaces
+  the fast path, not the precise one.
+- Keep it to the calendar page. This is not a global command bar.
+
+## 3. Repeating assignments
+
+`weeklyDates(startISO, endISO, weekday)` in `src/lib/dates.ts` already does the
+work and is already used by the teacher bulk tool. This is mostly UI.
+
+- In the add flow (both the NL box's "More options" and the form): a **Repeat**
+  control — none / every week / every two weeks — plus an end date.
+- Cap it at the existing 60-occurrence limit `weeklyDates()` enforces; say what
+  will be created before creating it ("creates 12 items, Jan 9 – Mar 27").
+- Creating writes **real dated rows**, as the teacher tool already does. No new
+  recurrence table, no new column — that keeps the schema untouched and keeps
+  every other screen working unchanged.
+- Deleting one occurrence deletes only that one. That's the honest consequence of
+  dated rows, and it's acceptable; don't build a series-delete.
+
+## 4. Reminders
+
+`src/lib/reminders.ts` exists and already does browser notifications. Tidy and
+surface it rather than build something new.
+
+- A single toggle on the calendar page: **"Remind me the night before"**, off by
+  default.
+- Turning it on asks for notification permission at that moment, not on page
+  load. Permission denied → the toggle goes back off and says so plainly in one
+  line; never leave it looking on when it can't fire.
+- Fires for unfinished assignments only — ticked-off work is not news.
+- This is a browser notification on a device the student has the app open on. It
+  is **not** email or push, and the UI must not imply it is. One line under the
+  toggle saying so is enough.
+
+---
+
+**Deliberately not copied:** Pomodoro timer, habit tracker, kanban board,
+Eisenhower matrix. Each works exactly the same whether or not homework is in the
+app, so none of them is a reason to switch to us — and each would cost a nav slot
+Phase 2 just cleared.
+
+## Done when
+
+- Month / Week toggle works on both sizes, phone week view is a list, choice persists
+- One-line entry parses date and course, shows the parse before committing
+- Repeat creates the right dated rows and says how many first
+- The reminder toggle asks permission when flipped and never lies about state
+- Nav is still two items; `FEATURES.full` still restores the old app whole
+- Tests pass with the flag off and on, with a test for each of the four
+- No console errors; phone fold budget from 2b still holds
+- Merged to `main`, both branches pushed, and **live on duesis.com** — verified
+  by the `/assets/index-*.js` bundle name changing, not assumed
 
 ---
 
@@ -170,7 +264,7 @@ TickTick.
 
 ---
 
-# PHASE 2b — fix what Phase 2 got wrong on phones (build this next)
+# PHASE 2b — fix what Phase 2 got wrong on phones (DONE, on `phase-2-one-app`)
 
 Seen at 390×844 on the `phase-2-one-app` branch. Three problems, all on phones;
 desktop stays as it is.
