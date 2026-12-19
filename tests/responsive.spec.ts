@@ -47,6 +47,26 @@ test.describe('phone layout', () => {
     expect(tooSmall, JSON.stringify(tooSmall)).toEqual([]);
   });
 
+  test('the calendar becomes a dot grid with the chosen day listed below', async ({ page }) => {
+    await page.goto('/calendar');
+    // No pills squeezed into 50px columns: days show dots instead.
+    await expect(page.locator('.calendar-grid.is-compact')).toBeVisible();
+    await expect(page.locator('.calendar-grid .calendar-item')).toHaveCount(0);
+
+    // Today is chosen to start with; its homework is listed under the grid.
+    const todayCell = page.locator('.calendar-cell.today');
+    await expect(todayCell).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.calendar-day')).toContainText('Quadratics worksheet');
+
+    // Tapping another day lists that day instead, and every day is a real tap target.
+    const dayWithEvents = page.locator('.calendar-cell:has(.calendar-dot)').last();
+    expect((await dayWithEvents.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await dayWithEvents.click();
+    await expect(dayWithEvents).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.calendar-day .calendar-item').first()).toBeVisible();
+    await expect(page.locator('.calendar-day')).not.toContainText('Quadratics worksheet');
+  });
+
   test('the nav rail becomes a bottom bar and content clears it', async ({ page }) => {
     await page.goto('/dashboard');
     expect(await page.$eval('.global-rail', (e) => getComputedStyle(e).position)).toBe('fixed');
