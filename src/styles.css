@@ -109,7 +109,13 @@
   --tap: 44px;
 }
 
-/* Dark theme: follows the OS by default, with an explicit override hook. */
+/* The app ships light: index.html sets data-theme="light", which switches off
+   the OS-following block below. This keeps the browser's own controls
+   (scrollbars, date pickers, selects) light to match. */
+:root[data-theme='light'] { color-scheme: light; }
+
+/* Dark theme: follows the OS when no data-theme is set, or forced with
+   data-theme="dark". */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --bg: #0d0d11;

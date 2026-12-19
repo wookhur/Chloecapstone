@@ -61,15 +61,27 @@ test.describe('phone layout', () => {
   });
 });
 
-test.describe('dark mode', () => {
-  test.use({ colorScheme: 'dark' });
+test.describe('theme', () => {
+  const luminance = (color: string) => {
+    const [r, g, b] = color.match(/\d+/g)!.map(Number);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
 
-  test('surfaces and text invert with the OS setting', async ({ page }) => {
+  test.describe('on a device set to dark', () => {
+    test.use({ colorScheme: 'dark' });
+
+    test('the app still opens light', async ({ page }) => {
+      await page.goto('/dashboard');
+      expect(luminance(await page.$eval('body', (e) => getComputedStyle(e).backgroundColor))).toBeGreaterThan(200);
+      expect(luminance(await page.$eval('body', (e) => getComputedStyle(e).color))).toBeLessThan(60);
+    });
+  });
+
+  // Dark isn't the default any more, but it stays in the stylesheet and must
+  // not rot: forcing it should still invert the surfaces.
+  test('the dark theme still works when asked for', async ({ page }) => {
     await page.goto('/dashboard');
-    const luminance = (color: string) => {
-      const [r, g, b] = color.match(/\d+/g)!.map(Number);
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
     expect(luminance(await page.$eval('body', (e) => getComputedStyle(e).backgroundColor))).toBeLessThan(80);
     expect(luminance(await page.$eval('body', (e) => getComputedStyle(e).color))).toBeGreaterThan(150);
     expect(luminance(await page.$eval('.card, .course-card', (e) => getComputedStyle(e).backgroundColor))).toBeLessThan(90);
