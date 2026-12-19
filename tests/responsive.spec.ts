@@ -137,6 +137,28 @@ test.describe('phone layout', () => {
   });
 });
 
+test.describe('phone calendar at 390x844', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('two of the day list\'s rows show without scrolling, banner and all', async ({ page }) => {
+    // The demo banner is the worst case (production has none), so judge with it.
+    await page.goto('/calendar?demo');
+    await expect(page.locator('.banner.demo')).toBeVisible();
+    // Today has two items in the sample data.
+    const rows = page.locator('.calendar-day-list .calendar-item');
+    await expect(rows).toHaveCount(2);
+    const tabBarTop = await page.$eval('.global-rail', (e) => e.getBoundingClientRect().top);
+    for (const i of [0, 1]) {
+      const box = (await rows.nth(i).boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(tabBarTop);
+    }
+    // Paid for by the grid, not by tap targets or a missing week.
+    await expect(page.locator('.calendar-grid .calendar-cell')).toHaveCount(42);
+    expect((await page.locator('.calendar-cell').first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await rows.first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  });
+});
+
 test.describe('theme', () => {
   const luminance = (color: string) => {
     const [r, g, b] = color.match(/\d+/g)!.map(Number);

@@ -605,9 +605,12 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 /* Phone calendar: a compact grid of dates with up to three dots each, and the
    chosen day's items listed underneath. Each day is a button, so the whole
    square is the tap target. */
-.calendar-grid.is-compact .calendar-weekday { padding: 6px 0; }
+/* On a phone the day list is the content and the grid is the index, so the
+   grid gives up height: 44px days (still a full tap target, all six weeks),
+   leaving room for at least two of the day's rows above the tab bar. */
+.calendar-grid.is-compact .calendar-weekday { padding: 3px 0; }
 .calendar-grid.is-compact .calendar-cell {
-  min-height: 52px; padding: 6px 0; gap: 5px; border-left: 0;
+  min-height: 44px; padding: 4px 0; gap: 4px; border-left: 0;
   align-items: center; background: transparent; font: inherit; cursor: pointer;
 }
 .calendar-grid.is-compact .calendar-date {
@@ -626,15 +629,15 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .calendar-dots { display: flex; gap: 3px; height: 5px; }
 .calendar-dot { width: 5px; height: 5px; border-radius: 50%; }
 
-.calendar-day { margin-top: var(--space-4); }
+.calendar-day { margin-top: var(--space-2); }
 .calendar-day-head {
   display: flex; align-items: center; justify-content: space-between;
-  gap: var(--space-2); margin-bottom: var(--space-2);
+  gap: var(--space-2); margin-bottom: var(--space-1);
 }
 .calendar-day-head h3 { margin: 0; font-size: var(--text-base); }
 .calendar-day-list { display: flex; flex-direction: column; gap: 6px; }
 .calendar-item.is-row {
-  height: auto; min-height: 48px; padding: 8px 12px; gap: 10px;
+  height: auto; min-height: 44px; padding: 6px 12px; gap: 10px;
   border-radius: 8px; font-size: var(--text-sm); line-height: 1.3;
 }
 .calendar-item-text { display: flex; flex-direction: column; min-width: 0; }
@@ -1069,8 +1072,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
      shows without scrolling on a phone. */
   .calendar-month { font-size: var(--text-lg); }
   .calendar-nav .btn { min-width: var(--tap); }
-  .calendar-head { margin-bottom: var(--space-2); }
-  .calendar-toolbar { align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+  .calendar-head { margin-bottom: var(--space-1); }
+  .calendar-toolbar { align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); }
   .calendar-actions { display: none; }
   /* The chips have the row to themselves. Running it out to the screen's
      right edge (through the page's 0.9rem side padding) makes the cut-off
