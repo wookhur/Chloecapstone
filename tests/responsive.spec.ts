@@ -137,6 +137,32 @@ test.describe('phone layout', () => {
   });
 });
 
+test.describe('phone week view', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('is a list of seven days, not seven narrow columns', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    // The month row is full on a phone, so the switch leads the chip row.
+    const views = page.locator('.calendar-toolbar .calendar-view');
+    await views.locator('button:has-text("Week")').click();
+
+    await expect(page.locator('.calendar-grid')).toHaveCount(0);
+    await expect(page.locator('.calendar-week-list .calendar-day')).toHaveCount(7);
+    await expect(page.locator('.calendar-day.is-today .calendar-day-today')).toHaveText('Today');
+    // Rows are the same full-width rows as the day list under the month grid.
+    const row = page.locator('.calendar-week-list .calendar-item.is-row').first();
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const b of await views.locator('button').all()) {
+      expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+    await page.reload();
+    await expect(page.locator('.calendar-week-list .calendar-day')).toHaveCount(7);
+  });
+});
+
 test.describe('phone calendar at 390x844', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

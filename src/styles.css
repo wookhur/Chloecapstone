@@ -502,6 +502,9 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .calendar-nav { display: flex; align-items: center; gap: 2px; }
 .calendar-nav .btn { min-width: 32px; justify-content: center; }
 .calendar-arrow { padding-inline: 0; }
+/* Month / Week: the app's segmented track, sized to sit with the ghost buttons. */
+.calendar-view { margin-right: var(--space-2); flex: none; padding: 2px; }
+.calendar-view .toggle { padding: 0.2rem 0.7rem; }
 
 /* Course chips on the left, the page's two actions on the right. */
 .calendar-toolbar {
@@ -546,6 +549,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   background: var(--cal-today); color: #fff; font-weight: 500;
 }
 .calendar-items { display: flex; flex-direction: column; gap: 4px; }
+/* Week view: the same cells, as seven tall columns with no "+N more" cap. */
+.calendar-grid.is-week .calendar-cell { min-height: 420px; }
 /* Past days fade back, pills and all. Dimming the past is what makes the
    current week come forward, without adding a highlight to anything.
 
@@ -643,6 +648,19 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .calendar-item-text { display: flex; flex-direction: column; min-width: 0; }
 .calendar-item-sub { font-size: 11px; font-weight: 400; opacity: 0.8; }
 .calendar-day-empty { margin: 0; padding: var(--space-3) 0; color: var(--cal-ink); font-size: var(--text-sm); }
+/* Phone week view: seven of those day lists, one after another. Today and the
+   fading of past days work as they do on the grid. */
+.calendar-week-list .calendar-day.in-week { margin-top: var(--space-3); }
+.calendar-week-list .calendar-day.in-week:first-child { margin-top: var(--space-1); }
+.calendar-week-list .calendar-day-empty { padding: var(--space-1) 0; }
+.calendar-day.in-week.is-past .calendar-day-head,
+.calendar-day.in-week.is-past .calendar-day-empty,
+.calendar-day.in-week.is-past .calendar-item:not(.is-overdue) { opacity: 0.55; }
+.calendar-day-today {
+  margin-left: var(--space-2); padding: 1px 7px; border-radius: 999px;
+  background: var(--cal-today); color: #fff; font-size: 11px; font-weight: 500;
+  vertical-align: 2px;
+}
 
 /* Calendar course legend / filter */
 .cal-legend { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }
@@ -1072,6 +1090,10 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
      shows without scrolling on a phone. */
   .calendar-month { font-size: var(--text-lg); }
   .calendar-nav .btn { min-width: var(--tap); }
+  /* Each segment is a full tap target; the track loses its inset so the row
+     stays as tall as the buttons beside it. */
+  .calendar-view { padding: 0; margin-right: 0; }
+  .calendar-view .toggle { min-height: var(--tap); padding: 0 0.6rem; }
   .calendar-head { margin-bottom: var(--space-1); }
   .calendar-toolbar { align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); }
   .calendar-actions { display: none; }

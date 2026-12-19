@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import Calendar from '../components/Calendar';
@@ -67,9 +67,11 @@ export default function CalendarPage() {
 
   // Everything the page puts above the grid besides the month row: the course
   // chips and the two actions on one line, then the add-event form when open.
-  const toolbar = (
+  // On a phone the Month / Week switch comes first on that line.
+  const toolbar = (viewSwitch: ReactNode) => (
     <>
       <div className="calendar-toolbar">
+        {viewSwitch}
         {myCourses.length > 0 ? (
           <div className="cal-legend">
             <button

@@ -68,6 +68,43 @@ test.describe('calendar', () => {
     await expect(nav.locator('button[aria-label="Next month"]')).toBeVisible();
   });
 
+  test('week view: seven columns, steps by week, and is remembered', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const month = await page.locator('h1').textContent();
+    // A segmented control left of Today, not two loose buttons.
+    const views = page.locator('.calendar-head .calendar-view[role="group"]');
+    await views.locator('button:has-text("Week")').click();
+    await expect(views.locator('button:has-text("Week")')).toHaveAttribute('aria-pressed', 'true');
+
+    await expect(page.locator('.calendar-grid.is-week .calendar-cell')).toHaveCount(7);
+    await expect(page.locator('.calendar-cell.today')).toHaveCount(1);
+    // Room to list everything, so nothing hides behind "+N more".
+    await expect(page.locator('.calendar-more')).toHaveCount(0);
+    const week = await page.locator('h1').textContent();
+    expect(week).toMatch(/^[A-Z][a-z]{2} \d+ – /);
+
+    // The arrows step a week, and Today comes back to this one.
+    await page.click('button[aria-label="Next week"]');
+    await expect(page.locator('h1')).not.toHaveText(week!);
+    await expect(page.locator('.calendar-cell.today')).toHaveCount(0);
+    await page.click('.calendar-nav button:has-text("Today")');
+    await expect(page.locator('h1')).toHaveText(week!);
+
+    // Past-day dimming works the same as in month view.
+    const past = page.locator('.calendar-cell.is-past');
+    if (await past.count()) {
+      await expect(past.first().locator('.calendar-cell-head')).toHaveCSS('opacity', '0.55');
+    }
+
+    // The choice survives a reload, and Month brings the month back.
+    await page.reload();
+    await expect(page.locator('.calendar-grid.is-week .calendar-cell')).toHaveCount(7);
+    await views.locator('button:has-text("Month")').click();
+    await expect(page.locator('.calendar-cell')).toHaveCount(42);
+    await expect(page.locator('h1')).toHaveText(month!);
+  });
+
   test('past days are dimmed and today is not', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);
