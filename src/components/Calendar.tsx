@@ -25,6 +25,30 @@ interface Props {
   onSelectEvent?: (e: CalendarEvent) => void;
   /** Called when a day cell's "+" is clicked, to add an event on that date. */
   onAddOnDate?: (iso: string) => void;
+  /**
+   * Whether the viewer has ticked an assignment off. Only students can, so
+   * leave it out for anyone else and nothing is ever shown as overdue.
+   */
+  isDone?: (assignmentId: string) => boolean;
+}
+
+/**
+ * Class names for an assignment's state. Done work fades wherever it sits.
+ * Work that is past due and not done is the most urgent thing on the
+ * calendar, so it is the one thing on a past day that does not fade.
+ */
+function assignmentState(
+  a: Assignment,
+  isPast: boolean,
+  isDone?: (id: string) => boolean,
+): { done: boolean; overdue: boolean; className: string } {
+  const done = isDone?.(a.id) ?? false;
+  const overdue = Boolean(isDone) && isPast && !done;
+  return {
+    done,
+    overdue,
+    className: (done ? ' is-done' : '') + (overdue ? ' is-overdue' : ''),
+  };
 }
 
 /** How many items a day cell shows before collapsing the rest behind "+N more". */
@@ -73,6 +97,7 @@ export default function Calendar({
   onSelectAssignment,
   onSelectEvent,
   onAddOnDate,
+  isDone,
 }: Props) {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
@@ -168,9 +193,10 @@ export default function Calendar({
                 ...as.map((a) => ({
                   key: a.id,
                   color: subjectPastel(classById(a.class_id)?.subject).text,
+                  className: assignmentState(a, cell.isPast, isDone).className,
                 })),
                 // Events are neutral here too, matching their grey bars on desktop.
-                ...es.map((e) => ({ key: e.id, color: 'var(--cal-ink)' })),
+                ...es.map((e) => ({ key: e.id, color: 'var(--cal-ink)', className: '' })),
               ].slice(0, MAX_DOTS);
               const selected = cell.iso === selectedDay;
               return (
@@ -184,7 +210,7 @@ export default function Calendar({
                   <span className="calendar-date">{cell.date.getDate()}</span>
                   <span className="calendar-dots" aria-hidden="true">
                     {dots.map((d) => (
-                      <span key={d.key} className="calendar-dot" style={{ background: d.color }} />
+                      <span key={d.key} className={'calendar-dot' + d.className} style={{ background: d.color }} />
                     ))}
                   </span>
                 </button>
@@ -200,6 +226,7 @@ export default function Calendar({
             onSelectAssignment={onSelectAssignment}
             onSelectEvent={onSelectEvent}
             onAddOnDate={onAddOnDate}
+            isDone={isDone}
           />
         </>
       ) : (
@@ -240,13 +267,15 @@ export default function Calendar({
                   <div className="calendar-items">
                     {shownAssignments.map((a) => {
                       const cls = classById(a.class_id);
+                      const state = assignmentState(a, cell.isPast, isDone);
                       return (
                         <button
                           key={a.id}
-                          // Assignments are filled pastel bars; personal events are outlined.
-                          className="calendar-item is-assignment"
+                          // Assignments are filled pastel bars; personal events are grey.
+                          className={'calendar-item is-assignment' + state.className}
                           style={pastelVars(cls?.subject)}
-                          title={`Assignment · ${a.title}${cls ? ' · ' + cls.name : ''}`}
+                          // Overdue is said in words too, not only by the red edge.
+                          title={`${state.overdue ? 'Overdue' : state.done ? 'Done' : 'Assignment'} · ${a.title}${cls ? ' · ' + cls.name : ''}`}
                           onClick={() => onSelectAssignment?.(a)}
                         >
                           <span className="calendar-item-label">{a.title}</span>
@@ -310,6 +339,7 @@ function DayList({
   onSelectAssignment,
   onSelectEvent,
   onAddOnDate,
+  isDone,
 }: {
   iso: string;
   assignments: Assignment[];
@@ -318,7 +348,9 @@ function DayList({
   onSelectAssignment?: (a: Assignment) => void;
   onSelectEvent?: (e: CalendarEvent) => void;
   onAddOnDate?: (iso: string) => void;
+  isDone?: (assignmentId: string) => boolean;
 }) {
+  const isPast = iso < todayISO();
   const empty = assignments.length === 0 && events.length === 0;
   return (
     <section className="calendar-day" aria-live="polite">
@@ -341,16 +373,21 @@ function DayList({
         <div className="calendar-day-list">
           {assignments.map((a) => {
             const cls = classById(a.class_id);
+            const state = assignmentState(a, isPast, isDone);
             return (
               <button
                 key={a.id}
-                className="calendar-item is-assignment is-row"
+                className={'calendar-item is-assignment is-row' + state.className}
                 style={pastelVars(cls?.subject)}
                 onClick={() => onSelectAssignment?.(a)}
               >
                 <span className="calendar-item-text">
                   <span className="calendar-item-label">{a.title}</span>
-                  {cls && <span className="calendar-item-sub">{cls.name}</span>}
+                  <span className="calendar-item-sub">
+                    {[cls?.name, state.overdue && 'Overdue', state.done && 'Done']
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
                 </span>
               </button>
             );

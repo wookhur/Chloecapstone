@@ -532,9 +532,24 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 }
 .calendar-items { display: flex; flex-direction: column; gap: 4px; }
 /* Past days fade back, pills and all. Dimming the past is what makes the
-   current week come forward, without adding a highlight to anything. The
-   children fade rather than the cell, so the hairlines stay even. */
-.calendar-cell.is-past > * { opacity: 0.55; }
+   current week come forward, without adding a highlight to anything.
+
+   Each thing fades on its own rather than the whole cell, for two reasons:
+   the hairlines stay even, and one thing is exempt. An assignment that is
+   past due and not done is the most urgent item on the calendar, so it keeps
+   full strength. (Opacity multiplies down to children, so a faded cell could
+   never hold an unfaded pill.) Done work fades wherever it sits. */
+.calendar-cell.is-past .calendar-cell-head,
+.calendar-grid.is-compact .is-past .calendar-date, /* phone: no head around it */
+.calendar-cell.is-past .calendar-item:not(.is-overdue),
+.calendar-cell.is-past .calendar-more,
+.calendar-cell.is-past .calendar-dot:not(.is-overdue),
+.calendar-item.is-done,
+.calendar-dot.is-done { opacity: 0.55; }
+/* Overdue: one quiet signal, a 2px red edge. The pastel and the subject's own
+   text colour stay, so it still reads as Maths or Biology first. */
+.calendar-item.is-overdue { border-left: 2px solid #c0392f; padding-left: 4px; }
+.calendar-item.is-overdue.is-row { padding-left: 10px; }
 
 /* An assignment is one filled bar: the pastel carries the subject, the text is
    a deeper tone of the same hue. No border, no dot. A personal event stays

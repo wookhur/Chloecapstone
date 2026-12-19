@@ -58,12 +58,41 @@ test.describe('calendar', () => {
   test('past days are dimmed and today is not', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);
-    // The whole cell's contents fade, pills included: the date and the list.
+    // The date fades on every past day; so do its items, except overdue work.
     const pastCell = page.locator('.calendar-cell.is-past').first();
     await expect(pastCell.locator('.calendar-cell-head')).toHaveCSS('opacity', '0.55');
-    await expect(pastCell.locator('.calendar-items')).toHaveCSS('opacity', '0.55');
     await expect(page.locator('.calendar-cell.today')).not.toHaveClass(/is-past/);
-    await expect(page.locator('.calendar-cell.today .calendar-items')).toHaveCSS('opacity', '1');
+    await expect(page.locator('.calendar-cell.today .calendar-cell-head')).toHaveCSS('opacity', '1');
+  });
+
+  test('overdue work that is not done stays bright; done work fades', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+
+    // Past due and unticked: the most urgent thing on the calendar, so it must
+    // not be the faintest. One quiet signal: a red left edge.
+    const overdue = page.locator('.calendar-cell.is-past .calendar-item.is-overdue').first();
+    await expect(overdue).toHaveCSS('opacity', '1');
+    await expect(overdue).toHaveCSS('border-left-color', 'rgb(192, 57, 47)'); // #C0392F
+    await expect(overdue).toHaveAttribute('title', /^Overdue · /);
+
+    // Tick it off and it stops being news: it fades like the rest of the past.
+    const title = (await overdue.locator('.calendar-item-label').textContent())!;
+    await overdue.click();
+    await page.locator('.section:has-text("Selected assignment") .done-check input').check();
+    const done = page.locator('.calendar-item.is-assignment', { hasText: title });
+    await expect(done).toHaveClass(/is-done/);
+    await expect(done).not.toHaveClass(/is-overdue/);
+    await expect(done).toHaveCSS('opacity', '0.55');
+    await expect(done.locator('.calendar-item-label')).toHaveCSS('text-decoration-line', 'line-through');
+  });
+
+  test('a teacher never sees anything as overdue', async ({ page }) => {
+    // Only students tick work off, so "not done" means nothing for a teacher.
+    await page.goto('/calendar');
+    await signInAs(page, USERS.anderson);
+    await expect(page.locator('.calendar-item.is-assignment').first()).toBeVisible();
+    await expect(page.locator('.calendar-item.is-overdue')).toHaveCount(0);
   });
 
   test('filtering by course narrows what is shown', async ({ page }) => {

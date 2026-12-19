@@ -17,7 +17,7 @@ import {
 import Icon, { type IconName } from '../components/Icon';
 
 export default function CalendarPage() {
-  const { currentUser, assignments, calendarEvents, classById, myClassIds, refresh } = useApp();
+  const { currentUser, assignments, calendarEvents, classById, myClassIds, refresh, isDone } = useApp();
   const [selected, setSelected] = useState<Assignment | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -152,6 +152,8 @@ export default function CalendarPage() {
           onSelectAssignment={(a) => { setSelected(a); setSelectedEvent(null); }}
           onSelectEvent={(e) => { setSelectedEvent(e); setSelected(null); }}
           onAddOnDate={openAddForm}
+          // Only students tick work off, so only they can have anything overdue.
+          isDone={currentUser.role === 'student' ? isDone : undefined}
         />
       )}
 
