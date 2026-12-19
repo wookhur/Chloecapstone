@@ -1,13 +1,36 @@
-# Homework Hub — Phase 2: make it one app
+# Homework Hub — the plan, and Phase 2
 
 Repo: `github.com/wookhur/Chloecapstone` · Live: duesis.com
-Written for Claude Code. Phase 1 (the calendar restyle) is done and live.
+Written for Claude Code. **Build Phase 2 only.** Phase 3 and 4 are here so the
+direction is on record, not to be started.
 
 ---
 
+## 0. Where this is going
+
+Two things will make a student use this instead of what they already use:
+
+1. **It is TickTick's calendar, free.** TickTick charges about $36/year for its
+   calendar view. Ours is the same idea and costs nothing.
+2. **Homework is already in it.** One student adds an assignment, the rest of
+   the class sees it. TickTick cannot do this at all — it has no concept of a
+   class.
+
+Everything below serves one of those two. Anything that serves neither is out,
+however good a feature it is on its own.
+
+**Phase 2** clears the room — the app currently looks like a half-built Canvas,
+and that is the wrong shape for either goal.
+**Phase 3** closes the gap with TickTick.
+**Phase 4** builds the thing TickTick can't.
+
+---
+
+# PHASE 2 — make it one app (build this)
+
 ## 1. The problem
 
-The calendar looks right now. The app around it does not, and the reason is
+The calendar looks right. The app around it does not, and the reason is
 structural rather than visual.
 
 **It is shaped like every other LMS.** Dashboard, course cards, announcements,
@@ -15,19 +38,16 @@ discussions, a To Do list, per-course tabs. That shape was copied from the
 category, not derived from what this school needs — which is why it reads as
 generic however well the CSS is written.
 
-**Five nav items, three of which show the same homework.** Dashboard, Courses,
-Calendar, Discussions, To Do.
+**Five nav items, three of which show the same homework.**
 
 **And the dashboard is a display case for data that never arrives.** "Recent
 announcements", "2 due", course cards — all of it exists only if teachers post
-assignments into the app. They don't. That was the original false premise, and
-the dashboard is where it is most visible: in real use those panels are empty,
-and they are full in the demo only because the sample data pretends otherwise.
+assignments into the app. They don't. In real use those panels are empty; they
+are full in the demo only because the sample data pretends otherwise.
 
-So this phase is not a redesign. It is a **reduction**: one screen, two nav
-items, everything else switched off.
-
----
+So this phase is a **reduction**: one screen, two nav items, everything else
+switched off. It is also what makes the app a task-and-calendar app rather than
+a course-management app, which is the shape Phase 3 needs.
 
 ## 2. The decisions
 
@@ -35,15 +55,12 @@ Already made — build these, don't re-open them.
 
 ### Home is the calendar
 
-After sign-in, land on `/calendar`, not `/dashboard`. Opening the app shows a
-calendar.
+After sign-in, land on `/calendar`, not `/dashboard`.
 
 ### Nav goes from five to two
 
-Keep: **Calendar**, **Classes**.
-
-Classes stays because a student must pick their courses for the calendar to have
-anything in it. Nothing else earns a slot yet.
+Keep **Calendar** and **Classes**. Classes stays because a student must pick
+their courses for the calendar to have anything in it.
 
 ### Everything else is switched off, not deleted
 
@@ -57,92 +74,96 @@ Behind **one** flag — a single exported constant, e.g. `FEATURES.full` in
 - Counselor console
 - Parent/family view
 - Google Classroom import
-- Weekly email digest (the UI; leave the Supabase function alone)
+- Weekly email digest (the UI only; leave the Supabase function alone)
 
 Routes stay registered and the code stays in the repo — only the nav links and
 entry points disappear. Setting the flag to `true` brings the whole app back
 exactly as it is today. Nothing is deleted, and the student can see precisely
 what changed.
 
-Any course-detail tabs belonging to a switched-off feature go with it.
-
----
+Course-detail tabs belonging to a switched-off feature go with it.
 
 ## 3. Fix: overdue work must not fade
 
-Phase 1 dims every past day to 55%, pills included. That was my mistake: an
+Phase 1 dims every past day to 55%, pills included. That was a mistake: an
 assignment that is **overdue and not ticked off** is the most urgent thing on
 the calendar, and right now it is the faintest.
 
-Correct behaviour:
+- Past days dim as now — **except** assignments past due and not marked done.
+  Those stay at full opacity.
+- Give them one quiet signal: text in `#C0392F` on the existing pastel, **or** a
+  2px left edge in that red. One, not both.
+- Done work dims normally wherever it sits; the existing strike-through stays.
+- Past personal events dim normally. This is about homework only.
 
-- Past days: dim as now — **except** assignments that are past due and not
-  marked done. Those stay at full opacity.
-- Give them one quiet signal that reads as attention, not alarm: text in
-  `#C0392F` on the existing pastel, or a 2px left edge in that red. Pick one,
-  not both.
-- Done work dims normally wherever it sits. The existing strike-through stays.
-- Personal events in the past dim normally. This is about homework only.
-
-A test should cover it: a past-due unfinished assignment is not at 0.55, a done
-one is.
-
----
+Test it: a past-due unfinished assignment is not at 0.55, a done one is.
 
 ## 4. Polish, now that the calendar is the whole app
 
-### The page needs no "Calendar" heading
+**No "Calendar" page title.** If the calendar is the app, a heading saying
+Calendar is noise. Drop the h1 and subtitle; **the month name becomes the
+heading** — size it to `--text-xl`.
 
-If the calendar is the app, a page title saying `Calendar` is noise. Drop the
-h1 and the subtitle. **The month name becomes the heading** — size it up a
-little (`--text-xl`) now that it carries the page.
+**Desktop header matches the phone one.** Month on the left, `Today` and `‹ ›`
+on the right, instead of `‹ Prev · December 2026 Today · Next ›` spread across
+the width. One pattern, two sizes.
 
-### Desktop header matches the phone one
-
-Phones already have: month on the left, `Today` and `‹ ›` on the right. Give
-desktop the same arrangement instead of `‹ Prev · December 2026 Today · Next ›`
-spread across the full width. One pattern, two sizes.
-
-### What remains above the grid
-
-Month row, course filter chips, and the two actions (`+ Add event`, Export).
-That is all. Keep the phone trimming from Phase 1.
-
----
+**Above the grid, that leaves:** month row, course filter chips, `+ Add event`,
+Export. Keep the phone trimming from Phase 1.
 
 ## 5. Guardrails
 
-- Work on a branch named `phase-2-one-app`. Push it; do **not** merge to `main`
-  or the deploy branch, and do not deploy to duesis.com. This gets looked at
-  first. (A Netlify deploy preview on the branch is fine if one appears by
-  itself.)
-- Do not touch the database schema, auth, or `subjectColor()`.
-- The full test suite must still pass with the flag `false`, and the switched-off
-  tests should be skipped rather than deleted — they come back with the flag.
+- Branch `phase-2-one-app`. Push it; do **not** merge to `main` or the deploy
+  branch, and do not deploy to duesis.com.
+- Don't touch the database schema, auth, or `subjectColor()`.
+- Full suite passes with the flag `false`; tests for switched-off features are
+  skipped, not deleted.
 - Screenshot `/calendar?demo` at 390×844 and 1440×900 when done.
-
----
 
 ## 6. Done when
 
-- Signing in lands on the calendar
+- Sign-in lands on the calendar
 - Two nav items
 - One flag flips the old app back on, whole
 - Overdue unfinished work is visible, not faded
 - No page title above the month
 - Desktop and phone headers share one pattern
-- Tests pass; no console errors
+- Tests pass, no console errors
 - Pushed to `phase-2-one-app`, nothing deployed
 
 ---
 
-## 7. Context worth keeping
+# PHASE 3 — close the gap with TickTick (not yet)
 
-The real unsolved problem is still **how homework gets into the app at all**.
-No teacher will type it in. The answer is almost certainly that students enter
-it and classmates see it — one person adds "Unit 4 quiz, Friday", the rest of
-the class gets it, with a confirmation count so one mistake doesn't mislead
-everyone.
+Timeboxed to two weeks. When the two weeks are up, move to Phase 4 with whatever
+is done — the differentiator must not be the thing that gets cut.
 
-That is the next phase and it needs a schema change. This phase just clears the
-room for it.
+In priority order:
+
+1. **Week view.** Homework runs on weeks; a month grid alone is cramped. A
+   month/week toggle on the existing header.
+2. **Natural-language entry.** "Math §4.3 due Friday" in one line instead of a
+   four-field form. This matters more than it looks: in Phase 4 students post
+   homework *for each other*, and nobody does that if it takes four fields.
+3. **Repeating assignments.** `weeklyDates()` in `src/lib/dates.ts` already
+   does the hard part — this is mostly UI.
+4. **Reminders.** `src/lib/reminders.ts` already exists; tidy rather than build.
+
+**Deliberately not copied:** Pomodoro timer, habit tracker, kanban, Eisenhower
+matrix. They work the same whether or not homework is in the app, and each one
+costs a nav slot we just cleared. Nav stays at two — all four items above live
+inside the calendar.
+
+---
+
+# PHASE 4 — the part TickTick can't do (not yet)
+
+Students enter the homework and their classmates see it. One person adds "Unit 4
+quiz, Friday", everyone in that class section gets it, with a confirmation count
+("3 classmates confirmed") so one person's mistake doesn't mislead the class.
+
+Needs a schema change, and a line in the product stating plainly that it shares
+**due dates, not answers** — which matters if the school ever asks.
+
+This is the only reason to build this app rather than tell students to buy
+TickTick.
