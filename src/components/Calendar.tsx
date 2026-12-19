@@ -5,7 +5,8 @@ import {
   monthGrid,
   parseISO,
 } from '../lib/dates';
-import { accent, subjectColor } from '../lib/subjectColor';
+import { accent } from '../lib/subjectColor';
+import { pastelVars } from '../lib/subjectPastel';
 import {
   CALENDAR_CATEGORIES,
   type Assignment,
@@ -132,17 +133,15 @@ export default function Calendar({
               <div className="calendar-items">
                 {shownAssignments.map((a) => {
                   const cls = classById(a.class_id);
-                  const color = cls ? subjectColor(cls.subject) : '#6f655b';
                   return (
                     <button
                       key={a.id}
-                      // Assignments read as solid chips; personal events are outlined.
+                      // Assignments are filled pastel bars; personal events are outlined.
                       className="calendar-item is-assignment"
-                      style={accent(color)}
+                      style={pastelVars(cls?.subject)}
                       title={`Assignment · ${a.title}${cls ? ' · ' + cls.name : ''}`}
                       onClick={() => onSelectAssignment?.(a)}
                     >
-                      <span className="calendar-item-dot" style={{ background: color }} />
                       <span className="calendar-item-label">{a.title}</span>
                     </button>
                   );
@@ -187,8 +186,8 @@ export default function Calendar({
       </div>
 
       <p className="meta calendar-caption">
-        Solid chips with a dot are course assignments; outlined chips with an icon are
-        events you added. Use the <strong>+</strong> on any day to add one.
+        Filled bars are course assignments; outlined ones with an icon are events you
+        added. Use the <strong>+</strong> on any day to add one.
       </p>
     </div>
   );

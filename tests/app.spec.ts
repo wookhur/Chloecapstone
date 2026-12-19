@@ -6,7 +6,7 @@ test.describe('calendar', () => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);
     // Subject palettes and category palettes share hex values, so the two kinds
-    // must differ structurally: solid chip + dot vs outlined chip + icon.
+    // must differ structurally: filled pastel bar vs outlined chip + icon.
     await expect(page.locator('.calendar-item.is-assignment').first()).toBeVisible();
     await expect(page.locator('.calendar-item.is-event').first()).toBeVisible();
   });
@@ -775,31 +775,19 @@ test.describe('subject colour', () => {
     await expect(card).toHaveCSS('border-left-color', MATHS);
   });
 
-  test('calendar chips are tinted from the same property', async ({ page }) => {
+  test('calendar pills are a filled pastel, with no border or dot', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);
 
-    const chip = page
+    const pill = page
       .locator('.calendar-item.is-assignment', { hasText: 'Quadratics worksheet' })
       .first();
-    await expect(chip).toHaveCSS('border-color', MATHS);
-
-    // The fill is color-mix()'d, which computes to a color(srgb …) string
-    // rather than rgba(), so paint it and read the pixel back.
-    const [r, g, b, a] = await chip.evaluate((el) => {
-      const c = document.createElement('canvas').getContext('2d')!;
-      c.fillStyle = getComputedStyle(el).backgroundColor;
-      c.fillRect(0, 0, 1, 1);
-      return Array.from(c.getImageData(0, 0, 1, 1).data);
-    });
-    // Same hue as the stripe, laid on as a wash rather than a flat block.
-    // Within a few points per channel: the canvas round-trips through 8-bit
-    // premultiplied alpha, so an exact match would be testing the rounding.
-    for (const [got, want] of [[r, 58], [g, 98], [b, 168]]) {
-      expect(Math.abs(got - want)).toBeLessThan(5);
-    }
-    expect(a / 255).toBeGreaterThan(0.05);
-    expect(a / 255).toBeLessThan(0.4);
+    // The calendar has its own pastel pair (lib/subjectPastel), mapped to the
+    // same hue: Math is still blue, just as a fill with deeper blue text.
+    await expect(pill).toHaveCSS('background-color', 'rgb(230, 241, 253)'); // #E6F1FD
+    await expect(pill).toHaveCSS('color', 'rgb(42, 107, 184)'); // #2A6BB8
+    await expect(pill).toHaveCSS('border-top-width', '0px');
+    await expect(pill.locator('.calendar-item-dot')).toHaveCount(0);
   });
 });
 
