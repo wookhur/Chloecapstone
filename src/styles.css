@@ -517,16 +517,25 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .calendar-view { margin-right: var(--space-2); flex: none; padding: 2px; }
 .calendar-view .toggle { padding: 0.2rem 0.7rem; }
 
-/* Course chips on the left, the page's two actions on the right. */
+/* The course chips, on a line of their own. */
 .calendar-toolbar {
   display: flex; align-items: flex-start; gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
 .calendar-toolbar .cal-legend { flex: 1; min-width: 0; margin-bottom: 0; }
-.calendar-actions { display: flex; gap: var(--space-1); flex: none; }
 /* One-line entry above the grid. The parse shows underneath as chips the
    student can correct before anything is added. */
 .quick-add { margin-bottom: var(--space-3); }
+/* At rest on a desktop it is a line, not a box: a hairline underneath, the
+   placeholder, and no Add button. Focus or typing brings the box and the
+   button back. The padding never changes, so nothing jumps when it does. */
+@media (min-width: 641px) {
+  .quick-add:not(:focus-within):not(.has-text) .quick-add-input {
+    border-color: transparent transparent var(--line-strong); border-radius: 0;
+    background: transparent;
+  }
+  .quick-add:not(:focus-within):not(.has-text) .quick-add-submit { visibility: hidden; }
+}
 .quick-add-row { display: flex; align-items: center; gap: var(--space-1); }
 .quick-add-input {
   flex: 1; min-width: 0; font: inherit; font-size: var(--text-sm);
@@ -744,13 +753,16 @@ input[role='switch']:focus-visible { outline: 2px solid var(--brand); outline-of
 
 /* Calendar course legend / filter */
 .cal-legend { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }
+/* At rest a chip is plain text with its dot. Only the chosen one is filled:
+   a course in its subject colour (set inline), "All my courses" in a quiet
+   white, because it is the default and shouldn't be the loudest control. */
 .legend-chip {
   display: inline-flex; align-items: center; gap: 0.35rem;
   font-size: var(--text-sm); padding: 0.3rem 0.65rem; border-radius: var(--radius-sm);
-  border: 1px solid transparent; background: var(--surface); color: var(--ink-soft);
+  border: 1px solid transparent; background: transparent; color: var(--ink-soft);
 }
 .legend-chip:hover { color: var(--ink); }
-.legend-chip.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.legend-chip.on { background: var(--surface); border-color: var(--line); color: var(--ink); }
 .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 /* A count inside a label ("To pick · 2"): mono and tabular like the dates. */
 .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -1178,7 +1190,6 @@ input[role='switch']:focus-visible { outline: 2px solid var(--brand); outline-of
   .calendar-view .toggle { min-height: var(--tap); padding: 0 0.6rem; }
   .calendar-head { margin-bottom: var(--space-1); }
   .calendar-toolbar { align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); }
-  .calendar-actions { display: none; }
   /* The chips have the row to themselves. Running it out to the screen's
      right edge (through the page's 0.9rem side padding) makes the cut-off
      chip read as "more this way" rather than as clipped. */
