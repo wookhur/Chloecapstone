@@ -1421,3 +1421,80 @@ test.describe('broken links', () => {
     await expect(page.locator('.notfound')).toHaveCount(0);
   });
 });
+
+/**
+ * Phase 5: drag moves your own copy, never the class's. Desktop drags; phones
+ * get a date control on the card, because touch-dragging inside a scrolling
+ * grid doesn't work reliably.
+ */
+test.describe('moving your own date', () => {
+  const fullDay = (iso: string) =>
+    new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  // A day in the same week as today, so it is on screen in either view.
+  const neighbour = () => isoDate(new Date().getDay() === 6 ? -1 : 1);
+
+  test('on a desktop, dragging a picked assignment moves only your copy, and the card takes it back', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const target = neighbour();
+    const pill = page.locator(`.calendar-cell[data-date="${isoDate(0)}"] .calendar-item.is-assignment`, { hasText: 'Quadratics worksheet' });
+    await pill.dragTo(page.locator(`.calendar-cell[data-date="${target}"]`));
+
+    const moved = page.locator(`.calendar-cell[data-date="${target}"] .calendar-item`, { hasText: 'Quadratics worksheet' });
+    await expect(moved).toBeVisible();
+    await expect(pill).toHaveCount(0);
+    await moved.click();
+    const card = page.locator('.section:has-text("Selected assignment")');
+    await expect(card.locator('.moved-from')).toHaveText(`Moved from ${fullDay(isoDate(0))}`);
+
+    // Nobody else's moves: not Leo's copy, not the teacher's class view.
+    await signInAs(page, USERS.leo);
+    await expect(page.locator(`.calendar-cell[data-date="${isoDate(0)}"] .calendar-item`, { hasText: 'Quadratics worksheet' })).toBeVisible();
+    await signInAs(page, USERS.anderson);
+    await expect(page.locator(`.calendar-cell[data-date="${isoDate(0)}"] .calendar-item`, { hasText: 'Quadratics worksheet' })).toBeVisible();
+
+    // One tap puts Mina's back on the posted date, and the line goes.
+    await signInAs(page, USERS.mina);
+    await moved.click();
+    await card.getByRole('button', { name: `Back to ${fullDay(isoDate(0))}` }).click();
+    await expect(pill).toBeVisible();
+    await expect(page.locator('.moved-from')).toHaveCount(0);
+  });
+
+  test('your own events drag too; a meeting someone else booked, and a teacher\'s class work, do not', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const target = isoDate(new Date().getDay() === 0 ? 1 : -1);
+    const slip = page.locator('.calendar-item.is-event', { hasText: 'Turn in permission slip' });
+    await slip.dragTo(page.locator(`.calendar-cell[data-date="${target}"]`));
+    await expect(page.locator(`.calendar-cell[data-date="${target}"] .calendar-item`, { hasText: 'Turn in permission slip' })).toBeVisible();
+
+    // Ms. Rivera booked the check-in; it is hers to move.
+    await expect(page.locator('.calendar-item.is-event', { hasText: 'Counselor check-in' })).toHaveAttribute('draggable', 'false');
+
+    // A teacher's assignments are the class's, so nothing of theirs drags.
+    await signInAs(page, USERS.anderson);
+    await expect(page.locator('.calendar-item.is-assignment').first()).toBeVisible();
+    await expect(page.locator('.calendar-item.is-assignment[draggable="true"]')).toHaveCount(0);
+  });
+
+  test('on a phone nothing drags; the card has a date control instead', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    await expect(page.locator('[draggable="true"]')).toHaveCount(0);
+
+    // Two taps: the row, then the card's date.
+    await page.click('.calendar-day .calendar-item.is-assignment:has-text("Quadratics worksheet")');
+    const card = page.locator('.section:has-text("Selected assignment")');
+    const date = card.getByLabel('Your date');
+    await expect(date).toHaveValue(isoDate(0));
+    await date.fill(isoDate(2));
+    await expect(card.locator('.moved-from')).toHaveText(`Moved from ${fullDay(isoDate(0))}`);
+    await expect(page.locator('.calendar-day .calendar-item', { hasText: 'Quadratics worksheet' })).toHaveCount(0);
+
+    await card.getByRole('button', { name: `Back to ${fullDay(isoDate(0))}` }).click();
+    await expect(page.locator('.calendar-day .calendar-item', { hasText: 'Quadratics worksheet' })).toBeVisible();
+    await expect(card.locator('.moved-from')).toHaveCount(0);
+  });
+});

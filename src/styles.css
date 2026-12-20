@@ -1566,3 +1566,18 @@ input[role='switch']:focus-visible { outline: 2px solid var(--brand); outline-of
 }
 /* Something is waiting in the Market: said once, above the grid, as a link. */
 .calendar-market-hint { margin: 0 0 var(--space-3); color: var(--ink-soft); font-size: var(--text-sm); }
+
+/* Phase 5: drag your own item to another day (desktop), or set its date on the
+   card (any screen; a phone's only way). */
+.calendar-item.is-movable { cursor: grab; }
+.calendar-item.is-movable:active { cursor: grabbing; }
+.calendar-cell.is-drop-target { box-shadow: inset 0 0 0 2px var(--brand); border-radius: 4px; }
+.own-date { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.own-date-field {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font-size: var(--text-sm); color: var(--ink-soft);
+}
+.own-date-field input { width: auto; }
+@media (max-width: 640px) {
+  .own-date-field input, .own-date .btn { min-height: var(--tap); }
+}

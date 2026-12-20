@@ -10,7 +10,7 @@ import { displayName } from '../lib/names';
 import { buildICS, downloadICS } from '../lib/ical';
 import { parseQuickAdd, quickTitle } from '../lib/quickAdd';
 import { othersConfirmed, studentPoster } from '../lib/classPosts';
-import { movedFrom } from '../lib/market';
+import { fullDate, movedFrom } from '../lib/market';
 import {
   NIGHT_BEFORE_HOUR,
   disableNotifications,
@@ -36,7 +36,9 @@ export default function CalendarPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = myAssignments.find((a) => a.id === selectedId) ?? null;
   const setSelected = (a: Assignment | null) => setSelectedId(a?.id ?? null);
-  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  /** Set when a move didn't save, so a date never silently snaps back. */
+  const [moveProblem, setMoveProblem] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [formDate, setFormDate] = useState(today());
   const [formTitle, setFormTitle] = useState('');
@@ -60,8 +62,43 @@ export default function CalendarPage() {
     () => calendarEvents.filter((e) => e.owner_id === currentUser?.id),
     [calendarEvents, currentUser?.id],
   );
+  const selectedEvent = myEvents.find((e) => e.id === selectedEventId) ?? null;
+  const setSelectedEvent = (e: CalendarEvent | null) => setSelectedEventId(e?.id ?? null);
+
+  // On a phone the card opens below the grid and the day's list, so bring it
+  // into view: tap the item, then the card's date control, two taps.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!selectedId && !selectedEventId) return;
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      cardRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }, [selectedId, selectedEventId]);
 
   if (!currentUser) return <div className="empty">Select a user to begin.</div>;
+  const me = currentUser;
+
+  // Phase 5: a student's own date for something they picked. Moving it back
+  // onto the posted date clears it, so it reads as not moved at all. Only
+  // their row is written; no classmate ever sees it.
+  const saveMove = async (work: () => Promise<void>) => {
+    setMoveProblem(false);
+    try {
+      await work();
+    } catch {
+      setMoveProblem(true);
+    }
+    await refresh();
+  };
+  const moveAssignment = (a: Assignment, iso: string) => {
+    const posted = assignments.find((x) => x.id === a.id)?.due_date;
+    return saveMove(() => repo.setPickDate(a.id, me.id, iso === posted ? null : iso));
+  };
+  // Events were always personal. Only ones you added yourself move: a meeting
+  // a counselor booked is theirs to reschedule.
+  const canMoveEvent = (e: CalendarEvent) => e.created_by === me.id;
+  const moveEvent = (e: CalendarEvent, iso: string) =>
+    saveMove(() => repo.updateCalendarEvent(e.id, { date: iso }));
 
   // Picked work still to come, to tell a thin calendar from a full one.
   const upcomingPicked = myAssignments.filter((a) => a.due_date >= today()).length;
@@ -182,6 +219,12 @@ export default function CalendarPage() {
         />
       )}
 
+      {moveProblem && (
+        <p className="night-before-problem" role="status">
+          That move didn't save, so it is back where it was. Try again in a moment.
+        </p>
+      )}
+
       {/* An empty or thin calendar says what is waiting for it. Only then:
           a full one doesn't need telling, and the line costs the fold. */}
       {picking && marketCount > 0 && upcomingPicked < THIN && (
@@ -234,10 +277,16 @@ export default function CalendarPage() {
         }}
         toolbar={toolbar}
         onExport={exportCalendar}
+        // Only a picking student's copy is theirs to move. A teacher's (and,
+        // without the Market, everyone's) assignments are the class's.
+        canMoveAssignment={() => picking}
+        onMoveAssignment={moveAssignment}
+        canMoveEvent={canMoveEvent}
+        onMoveEvent={moveEvent}
       />
 
       {selected && (
-        <div className="section mt-5">
+        <div className="section mt-5" ref={cardRef}>
           <div className="row-between">
             <h2>Selected assignment</h2>
             <button className="btn ghost small" onClick={() => setSelected(null)}>Clear</button>
@@ -247,6 +296,7 @@ export default function CalendarPage() {
             assignment={selected}
             posted={assignments.find((a) => a.id === selected.id) ?? selected}
             moved={picking ? movedFrom(assignments.find((a) => a.id === selected.id), myPicks.get(selected.id)) : null}
+            onMove={picking ? (iso) => moveAssignment(selected, iso) : undefined}
             // Only the student who posted it may fix or remove it.
             isPoster={studentPoster(selected, profileById)?.id === currentUser.id}
             onDeleted={() => setSelectedId(null)}
@@ -255,7 +305,7 @@ export default function CalendarPage() {
       )}
 
       {selectedEvent && (
-        <div className="section mt-5">
+        <div className="section mt-5" ref={cardRef}>
           <div className="row-between">
             <h2>Selected event</h2>
             <button className="btn ghost small" onClick={() => setSelectedEvent(null)}>Clear</button>
@@ -265,6 +315,7 @@ export default function CalendarPage() {
             // Closed direction: only the person who added it may remove it, so a
             // counselor meeting whose author row is gone can't be self-deleted.
             canDelete={selectedEvent.created_by === currentUser.id}
+            onMove={canMoveEvent(selectedEvent) ? (iso) => moveEvent(selectedEvent, iso) : undefined}
             onDelete={async () => {
               await repo.deleteCalendarEvent(selectedEvent.id);
               setSelectedEvent(null);
@@ -292,6 +343,7 @@ function SelectedAssignment({
   moved,
   isPoster,
   onDeleted,
+  onMove,
 }: {
   /** As it sits on this calendar: at the student's own date, if they moved it. */
   assignment: Assignment;
@@ -301,6 +353,8 @@ function SelectedAssignment({
   moved: string | null;
   isPoster: boolean;
   onDeleted: () => void;
+  /** A picking student's own date for it (Phase 5); absent for anyone else. */
+  onMove?: (iso: string) => Promise<void>;
 }) {
   const { classById, refresh } = useApp();
   const cls = classById(assignment.class_id);
@@ -318,6 +372,15 @@ function SelectedAssignment({
       await repo.updateAssignment(assignment.id, { title: title.trim(), due_date: due });
       await refresh();
       setEditing(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await work();
     } finally {
       setBusy(false);
     }
@@ -343,6 +406,27 @@ function SelectedAssignment({
         onDelete={isPoster && !editing ? () => setConfirmDelete(true) : undefined}
       >
         {moved && <p className="meta mt-2 moved-from">{moved}</p>}
+        {/* A phone can't drag, so the card is where a date changes: on any
+            screen, for anyone who'd rather not drag. Yours only. */}
+        {onMove && (
+          <div className="own-date mt-3">
+            <label className="own-date-field">
+              Your date
+              <input
+                type="date"
+                aria-label="Your date"
+                value={assignment.due_date}
+                disabled={busy}
+                onChange={(e) => e.target.value && void run(() => onMove(e.target.value))}
+              />
+            </label>
+            {moved && (
+              <button className="btn ghost small" disabled={busy} onClick={() => void run(() => onMove(posted.due_date))}>
+                Back to {fullDate(posted.due_date)}
+              </button>
+            )}
+          </div>
+        )}
       </AssignmentCard>
       {confirmDelete && (
         <div className="card mt-2 row-between class-post-delete" role="alert">
@@ -447,10 +531,13 @@ function EventCard({
   event,
   canDelete,
   onDelete,
+  onMove,
 }: {
   event: CalendarEvent;
   canDelete: boolean;
   onDelete: () => Promise<void>;
+  /** Move an event you added to another day: the phone's stand-in for drag. */
+  onMove?: (iso: string) => Promise<void>;
 }) {
   const { profileById, currentUser } = useApp();
   const cat = CALENDAR_CATEGORIES.find((c) => c.key === event.category) ?? CALENDAR_CATEGORIES[0];
@@ -481,6 +568,19 @@ function EventCard({
         {canDelete && <button className="btn danger small" onClick={onDelete}>Delete</button>}
       </div>
       {event.note && <p className="sub mt-3">{event.note}</p>}
+      {onMove && (
+        <div className="own-date mt-3">
+          <label className="own-date-field">
+            Date
+            <input
+              type="date"
+              aria-label="Event date"
+              value={event.date}
+              onChange={(e) => e.target.value && void onMove(e.target.value)}
+            />
+          </label>
+        </div>
+      )}
       {scheduledByName && (
         <p className="meta mt-2">
           <Icon name="compass" /> Scheduled by {scheduledByName}
