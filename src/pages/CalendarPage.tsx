@@ -10,6 +10,7 @@ import { displayName } from '../lib/names';
 import { buildICS, downloadICS } from '../lib/ical';
 import { parseQuickAdd, quickTitle } from '../lib/quickAdd';
 import { othersConfirmed, studentPoster } from '../lib/classPosts';
+import { fullDate, movedFrom } from '../lib/market';
 import {
   NIGHT_BEFORE_HOUR,
   disableNotifications,
@@ -26,10 +27,18 @@ import {
 } from '../lib/types';
 import Icon, { type IconName } from '../components/Icon';
 
+/** Fewer picked assignments to come than this, and the calendar is thin. */
+const THIN = 3;
+
 export default function CalendarPage() {
-  const { currentUser, assignments, calendarEvents, classById, profileById, myClassIds, refresh, isDone, classPostingAvailable, confirmations } = useApp();
-  const [selected, setSelected] = useState<Assignment | null>(null);
-  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const { currentUser, assignments, myAssignments, calendarEvents, classById, profileById, myClassIds, refresh, isDone, classPostingAvailable, marketAvailable, picking, myPicks, marketCount, confirmations } = useApp();
+  // By id, so the card follows the data: a moved date, an edit, a removal.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = myAssignments.find((a) => a.id === selectedId) ?? null;
+  const setSelected = (a: Assignment | null) => setSelectedId(a?.id ?? null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  /** Set when a move didn't save, so a date never silently snaps back. */
+  const [moveProblem, setMoveProblem] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [formDate, setFormDate] = useState(today());
   const [formTitle, setFormTitle] = useState('');
@@ -43,19 +52,56 @@ export default function CalendarPage() {
   // Don't keep filtering by a course the current user isn't in.
   const courseFilter = myClassIds.includes(rawCourseFilter) ? rawCourseFilter : 'all';
 
-  const mine = useMemo(() => {
-    const set = new Set(myClassIds);
-    return assignments
-      .filter((a) => set.has(a.class_id))
-      .filter((a) => courseFilter === 'all' || a.class_id === courseFilter);
-  }, [assignments, myClassIds, courseFilter]);
+  // A student's picks at their own dates, or a teacher's classes' work.
+  const mine = useMemo(
+    () => myAssignments.filter((a) => courseFilter === 'all' || a.class_id === courseFilter),
+    [myAssignments, courseFilter],
+  );
 
   const myEvents = useMemo(
     () => calendarEvents.filter((e) => e.owner_id === currentUser?.id),
     [calendarEvents, currentUser?.id],
   );
+  const selectedEvent = myEvents.find((e) => e.id === selectedEventId) ?? null;
+  const setSelectedEvent = (e: CalendarEvent | null) => setSelectedEventId(e?.id ?? null);
+
+  // On a phone the card opens below the grid and the day's list, so bring it
+  // into view: tap the item, then the card's date control, two taps.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!selectedId && !selectedEventId) return;
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      cardRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }, [selectedId, selectedEventId]);
 
   if (!currentUser) return <div className="empty">Select a user to begin.</div>;
+  const me = currentUser;
+
+  // Phase 5: a student's own date for something they picked. Moving it back
+  // onto the posted date clears it, so it reads as not moved at all. Only
+  // their row is written; no classmate ever sees it.
+  const saveMove = async (work: () => Promise<void>) => {
+    setMoveProblem(false);
+    try {
+      await work();
+    } catch {
+      setMoveProblem(true);
+    }
+    await refresh();
+  };
+  const moveAssignment = (a: Assignment, iso: string) => {
+    const posted = assignments.find((x) => x.id === a.id)?.due_date;
+    return saveMove(() => repo.setPickDate(a.id, me.id, iso === posted ? null : iso));
+  };
+  // Events were always personal. Only ones you added yourself move: a meeting
+  // a counselor booked is theirs to reschedule.
+  const canMoveEvent = (e: CalendarEvent) => e.created_by === me.id;
+  const moveEvent = (e: CalendarEvent, iso: string) =>
+    saveMove(() => repo.updateCalendarEvent(e.id, { date: iso }));
+
+  // Picked work still to come, to tell a thin calendar from a full one.
+  const upcomingPicked = myAssignments.filter((a) => a.due_date >= today()).length;
 
   const myCourses = myClassIds
     .map((id) => classById(id))
@@ -147,6 +193,7 @@ export default function CalendarPage() {
           // through the teacher tools, as before.
           canPostToClass={currentUser.role === 'student'}
           classPostingAvailable={classPostingAvailable}
+          marketAvailable={marketAvailable}
           fallbackDate={quickDate}
           open={quickOpen}
           focusKey={quickFocus}
@@ -170,6 +217,25 @@ export default function CalendarPage() {
           }}
           onCancel={() => setShowForm(false)}
         />
+      )}
+
+      {moveProblem && (
+        <p className="night-before-problem" role="status">
+          That move didn't save, so it is back where it was. Try again in a moment.
+        </p>
+      )}
+
+      {/* An empty or thin calendar says what is waiting for it. Only then:
+          a full one doesn't need telling, and the line costs the fold. */}
+      {picking && marketCount > 0 && upcomingPicked < THIN && (
+        <p className="calendar-market-hint">
+          <Link to="/market">
+            {marketCount === 1
+              ? '1 assignment from your classes is in the Market'
+              : `${marketCount} assignments from your classes are in the Market`}{' '}
+            <Icon name="arrow-right" size="0.9em" />
+          </Link>
+        </p>
       )}
 
       {/* The calendar still shows when it's empty: opening the app should
@@ -202,17 +268,25 @@ export default function CalendarPage() {
           const poster = studentPoster(a, profileById);
           if (!poster) return null;
           const from = `from ${poster.id === currentUser.id ? 'you' : displayName(poster)}`;
-          // Quietly: information, not an alarm.
-          return classPostingAvailable && othersConfirmed(a.id, confirmations) === 0
+          // A student picked it, having seen how many others have it, so the
+          // calendar only says who posted it. Without the Market (its column
+          // not there yet) it is Phase 4's: quietly, information, not an alarm.
+          return classPostingAvailable && !marketAvailable && othersConfirmed(a.id, confirmations) === 0
             ? `${from}, unconfirmed`
             : from;
         }}
         toolbar={toolbar}
         onExport={exportCalendar}
+        // Only a picking student's copy is theirs to move. A teacher's (and,
+        // without the Market, everyone's) assignments are the class's.
+        canMoveAssignment={() => picking}
+        onMoveAssignment={moveAssignment}
+        canMoveEvent={canMoveEvent}
+        onMoveEvent={moveEvent}
       />
 
       {selected && (
-        <div className="section mt-5">
+        <div className="section mt-5" ref={cardRef}>
           <div className="row-between">
             <h2>Selected assignment</h2>
             <button className="btn ghost small" onClick={() => setSelected(null)}>Clear</button>
@@ -220,15 +294,18 @@ export default function CalendarPage() {
           <SelectedAssignment
             key={selected.id}
             assignment={selected}
+            posted={assignments.find((a) => a.id === selected.id) ?? selected}
+            moved={picking ? movedFrom(assignments.find((a) => a.id === selected.id), myPicks.get(selected.id)) : null}
+            onMove={picking ? (iso) => moveAssignment(selected, iso) : undefined}
             // Only the student who posted it may fix or remove it.
             isPoster={studentPoster(selected, profileById)?.id === currentUser.id}
-            onChanged={(a) => setSelected(a)}
+            onDeleted={() => setSelectedId(null)}
           />
         </div>
       )}
 
       {selectedEvent && (
-        <div className="section mt-5">
+        <div className="section mt-5" ref={cardRef}>
           <div className="row-between">
             <h2>Selected event</h2>
             <button className="btn ghost small" onClick={() => setSelectedEvent(null)}>Clear</button>
@@ -238,6 +315,7 @@ export default function CalendarPage() {
             // Closed direction: only the person who added it may remove it, so a
             // counselor meeting whose author row is gone can't be self-deleted.
             canDelete={selectedEvent.created_by === currentUser.id}
+            onMove={canMoveEvent(selectedEvent) ? (iso) => moveEvent(selectedEvent, iso) : undefined}
             onDelete={async () => {
               await repo.deleteCalendarEvent(selectedEvent.id);
               setSelectedEvent(null);
@@ -261,29 +339,48 @@ export default function CalendarPage() {
  */
 function SelectedAssignment({
   assignment,
+  posted,
+  moved,
   isPoster,
-  onChanged,
+  onDeleted,
+  onMove,
 }: {
+  /** As it sits on this calendar: at the student's own date, if they moved it. */
   assignment: Assignment;
+  /** The class's row, at the date it was posted with. */
+  posted: Assignment;
+  /** "Moved from Friday, December 18", or null when it is at the posted date. */
+  moved: string | null;
   isPoster: boolean;
-  onChanged: (a: Assignment | null) => void;
+  onDeleted: () => void;
+  /** A picking student's own date for it (Phase 5); absent for anyone else. */
+  onMove?: (iso: string) => Promise<void>;
 }) {
   const { classById, refresh } = useApp();
   const cls = classById(assignment.class_id);
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [title, setTitle] = useState(assignment.title);
-  const [due, setDue] = useState(assignment.due_date);
+  // A correction is to the class's date, not the poster's own copy of it.
+  const [title, setTitle] = useState(posted.title);
+  const [due, setDue] = useState(posted.due_date);
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
     if (!title.trim() || !due) return;
     setBusy(true);
     try {
-      const updated = await repo.updateAssignment(assignment.id, { title: title.trim(), due_date: due });
+      await repo.updateAssignment(assignment.id, { title: title.trim(), due_date: due });
       await refresh();
       setEditing(false);
-      onChanged(updated);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await work();
     } finally {
       setBusy(false);
     }
@@ -294,7 +391,7 @@ function SelectedAssignment({
     try {
       await repo.deleteAssignment(assignment.id);
       await refresh();
-      onChanged(null);
+      onDeleted();
     } finally {
       setBusy(false);
     }
@@ -307,7 +404,30 @@ function SelectedAssignment({
         cls={cls}
         onEdit={isPoster && !editing ? () => { setEditing(true); setConfirmDelete(false); } : undefined}
         onDelete={isPoster && !editing ? () => setConfirmDelete(true) : undefined}
-      />
+      >
+        {moved && <p className="meta mt-2 moved-from">{moved}</p>}
+        {/* A phone can't drag, so the card is where a date changes: on any
+            screen, for anyone who'd rather not drag. Yours only. */}
+        {onMove && (
+          <div className="own-date mt-3">
+            <label className="own-date-field">
+              Your date
+              <input
+                type="date"
+                aria-label="Your date"
+                value={assignment.due_date}
+                disabled={busy}
+                onChange={(e) => e.target.value && void run(() => onMove(e.target.value))}
+              />
+            </label>
+            {moved && (
+              <button className="btn ghost small" disabled={busy} onClick={() => void run(() => onMove(posted.due_date))}>
+                Back to {fullDate(posted.due_date)}
+              </button>
+            )}
+          </div>
+        )}
+      </AssignmentCard>
       {confirmDelete && (
         <div className="card mt-2 row-between class-post-delete" role="alert">
           <span>Delete it for everyone in {cls?.name ?? 'the class'}?</span>
@@ -332,7 +452,7 @@ function SelectedAssignment({
           <div className="row-between">
             <span className="muted text-xs">A correction: everyone in {cls?.name ?? 'the class'} sees the change.</span>
             <div className="inline gap-1">
-              <button className="btn ghost small" onClick={() => { setEditing(false); setTitle(assignment.title); setDue(assignment.due_date); }}>Cancel</button>
+              <button className="btn ghost small" onClick={() => { setEditing(false); setTitle(posted.title); setDue(posted.due_date); }}>Cancel</button>
               <button className="btn small" disabled={busy || !title.trim() || !due} onClick={save}>Save</button>
             </div>
           </div>
@@ -352,16 +472,17 @@ const eveningHour = `${NIGHT_BEFORE_HOUR > 12 ? NIGHT_BEFORE_HOUR - 12 : NIGHT_B
  * line under it says so rather than implying email or push.
  */
 function NightBefore() {
-  const { assignments, myClassIds, isDone } = useApp();
+  const { myAssignments, isDone } = useApp();
   const [on, setOn] = useState(notificationsEnabled);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  // Ticked-off work isn't news, so only unfinished work is passed along.
-  const unfinished = useMemo(() => {
-    const mine = new Set(myClassIds);
-    return assignments.filter((a) => mine.has(a.class_id) && !isDone(a.id));
-  }, [assignments, myClassIds, isDone]);
+  // Ticked-off work isn't news, so only unfinished work is passed along: what
+  // is on this student's calendar, at their own dates.
+  const unfinished = useMemo(
+    () => myAssignments.filter((a) => !isDone(a.id)),
+    [myAssignments, isDone],
+  );
 
   // Check now, then every few minutes, so a tab left open into the evening
   // still fires. Each assignment is only ever mentioned once.
@@ -410,10 +531,13 @@ function EventCard({
   event,
   canDelete,
   onDelete,
+  onMove,
 }: {
   event: CalendarEvent;
   canDelete: boolean;
   onDelete: () => Promise<void>;
+  /** Move an event you added to another day: the phone's stand-in for drag. */
+  onMove?: (iso: string) => Promise<void>;
 }) {
   const { profileById, currentUser } = useApp();
   const cat = CALENDAR_CATEGORIES.find((c) => c.key === event.category) ?? CALENDAR_CATEGORIES[0];
@@ -444,6 +568,19 @@ function EventCard({
         {canDelete && <button className="btn danger small" onClick={onDelete}>Delete</button>}
       </div>
       {event.note && <p className="sub mt-3">{event.note}</p>}
+      {onMove && (
+        <div className="own-date mt-3">
+          <label className="own-date-field">
+            Date
+            <input
+              type="date"
+              aria-label="Event date"
+              value={event.date}
+              onChange={(e) => e.target.value && void onMove(e.target.value)}
+            />
+          </label>
+        </div>
+      )}
       {scheduledByName && (
         <p className="meta mt-2">
           <Icon name="compass" /> Scheduled by {scheduledByName}
@@ -604,6 +741,7 @@ function QuickAdd({
   classes,
   canPostToClass,
   classPostingAvailable,
+  marketAvailable,
   fallbackDate,
   open,
   focusKey,
@@ -615,6 +753,7 @@ function QuickAdd({
   classes: ClassInfo[];
   canPostToClass: boolean;
   classPostingAvailable: boolean;
+  marketAvailable: boolean;
   fallbackDate: string;
   open: boolean;
   focusKey: number;
@@ -670,10 +809,11 @@ function QuickAdd({
     setBusy(true);
     try {
       if (toClass) {
-        // A real assignment for the class, so it lands on every enrolled
-        // student's calendar exactly like a teacher's. created_by is the
-        // student, which is all that marks it as a class post.
-        await repo.createAssignment({
+        // A real assignment for the class, exactly like a teacher's: it goes
+        // to the class's Market. created_by is the student, which is all that
+        // marks it as a class post. The poster has it, so it goes straight
+        // onto their own calendar (Phase 5); classmates pick it if it applies.
+        const posted = await repo.createAssignment({
           class_id: cls.id,
           title: parsed.title,
           description: null,
@@ -683,6 +823,7 @@ function QuickAdd({
           link: null,
           created_by: ownerId,
         });
+        if (marketAvailable) await repo.setConfirmed(posted.id, ownerId, true);
       } else {
         await repo.createCalendarEvent({
           owner_id: ownerId,
@@ -802,7 +943,11 @@ function QuickAdd({
           {classUnavailable ? (
             <span className="quick-add-why">{classUnavailable}</span>
           ) : toClass ? (
-            <span className="quick-add-why">Everyone in {cls.name} gets this, with your name on it.</span>
+            <span className="quick-add-why">
+              {marketAvailable
+                ? `It goes on your calendar and into the ${cls.name} Market, with your name on it.`
+                : `Everyone in ${cls.name} gets this, with your name on it.`}
+            </span>
           ) : null}
           {/* Said where the post is made, because a school that hears
               "students post the homework" will ask, and this is the answer. */}

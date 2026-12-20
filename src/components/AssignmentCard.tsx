@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { dueLabel } from '../lib/dates';
 import { useApp } from '../context/AppContext';
 import DoneCheckbox from './DoneCheckbox';
@@ -12,9 +13,11 @@ interface Props {
   cls?: ClassInfo;
   onEdit?: () => void;
   onDelete?: () => void;
+  /** Extra lines under the description, e.g. where a student moved it from. */
+  children?: ReactNode;
 }
 
-export default function AssignmentCard({ assignment, cls, onEdit, onDelete }: Props) {
+export default function AssignmentCard({ assignment, cls, onEdit, onDelete, children }: Props) {
   const { isDone, profileById } = useApp();
   const poster = studentPoster(assignment, profileById);
   const color = cls ? subjectColor(cls.subject) : '#6f655b';
@@ -49,6 +52,8 @@ export default function AssignmentCard({ assignment, cls, onEdit, onDelete }: Pr
       )}
 
       {poster && <ClassPostStatus assignment={assignment} poster={poster} />}
+
+      {children}
 
       {(assignment.link || onEdit || onDelete) && (
         <div className="row-between mt-3">

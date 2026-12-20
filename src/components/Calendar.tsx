@@ -48,7 +48,19 @@ interface Props {
   toolbar?: (viewSwitch: ReactNode) => ReactNode;
   /** Phone only: Export sits on the month row as an icon, after the arrows. */
   onExport?: () => void;
+  /**
+   * Desktop drag (Phase 5): which items may be dragged, and what a drop on
+   * another day does. Only ever the viewer's own: a student's picked copy, or
+   * an event they added. Phones don't drag; their cards have a date control.
+   */
+  canMoveAssignment?: (a: Assignment) => boolean;
+  canMoveEvent?: (e: CalendarEvent) => boolean;
+  onMoveAssignment?: (a: Assignment, iso: string) => void;
+  onMoveEvent?: (e: CalendarEvent, iso: string) => void;
 }
+
+/** What a drag carries: "a:<id>" for an assignment, "e:<id>" for an event. */
+const DRAG_TYPE = 'application/x-homework-hub';
 
 /**
  * Class names for an assignment's state. Done work fades wherever it sits.
@@ -144,6 +156,10 @@ export default function Calendar({
   postLabel,
   toolbar,
   onExport,
+  canMoveAssignment,
+  canMoveEvent,
+  onMoveAssignment,
+  onMoveEvent,
 }: Props) {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
@@ -159,6 +175,43 @@ export default function Calendar({
   /** Week view: the Sunday that starts the week shown. */
   const [weekStart, setWeekStart] = useState(() => startOfWeek(todayISO()));
   const isPhone = useMediaQuery(PHONE);
+  /** Desktop drag: the day the dragged item is over, to show where it lands. */
+  const [dropDay, setDropDay] = useState<string | null>(null);
+
+  const dragStart = (kind: 'a' | 'e', id: string) => (ev: React.DragEvent) => {
+    ev.dataTransfer.setData(DRAG_TYPE, `${kind}:${id}`);
+    ev.dataTransfer.effectAllowed = 'move';
+  };
+  const isOurDrag = (ev: React.DragEvent) => ev.dataTransfer.types.includes(DRAG_TYPE);
+  const drop = (iso: string) => (ev: React.DragEvent) => {
+    setDropDay(null);
+    if (!isOurDrag(ev)) return;
+    ev.preventDefault();
+    const [kind, id] = ev.dataTransfer.getData(DRAG_TYPE).split(':');
+    if (kind === 'a') {
+      const a = assignments.find((x) => x.id === id);
+      if (a && a.due_date !== iso) onMoveAssignment?.(a, iso);
+    } else {
+      const e = events.find((x) => x.id === id);
+      if (e && e.date !== iso) onMoveEvent?.(e, iso);
+    }
+  };
+  // Every cell takes a drop, inside the month or not: dragging to the 1st of
+  // next month from the last row is a fair thing to do.
+  const dropTarget = (iso: string) => ({
+    onDragOver: (ev: React.DragEvent) => {
+      if (!isOurDrag(ev)) return;
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = 'move';
+      if (dropDay !== iso) setDropDay(iso);
+    },
+    onDragLeave: (ev: React.DragEvent) => {
+      if (!(ev.currentTarget as Node).contains(ev.relatedTarget as Node | null)) {
+        setDropDay((d) => (d === iso ? null : d));
+      }
+    },
+    onDrop: drop(iso),
+  });
 
   const cells = view === 'week' ? weekCells(weekStart) : monthGrid(year, month);
 
@@ -377,7 +430,12 @@ export default function Calendar({
                 shownEvents.length;
 
               return (
-                <div key={cell.iso} className={cellClass(cell)}>
+                <div
+                  key={cell.iso}
+                  className={cellClass(cell) + (dropDay === cell.iso ? ' is-drop-target' : '')}
+                  data-date={cell.iso}
+                  {...dropTarget(cell.iso)}
+                >
                   <div className="calendar-cell-head">
                     <span className="calendar-date">{cell.date.getDate()}</span>
                     {onAddOnDate && cell.inMonth && (
@@ -395,11 +453,15 @@ export default function Calendar({
                     {shownAssignments.map((a) => {
                       const cls = classById(a.class_id);
                       const state = assignmentState(a, cell.isPast, isDone);
+                      const movable = Boolean(onMoveAssignment && canMoveAssignment?.(a));
                       return (
                         <button
                           key={a.id}
+                          draggable={movable}
+                          onDragStart={movable ? dragStart('a', a.id) : undefined}
+                          onDragEnd={() => setDropDay(null)}
                           // Assignments are filled pastel bars; personal events are grey.
-                          className={'calendar-item is-assignment' + state.className}
+                          className={'calendar-item is-assignment' + state.className + (movable ? ' is-movable' : '')}
                           style={pastelVars(cls?.subject)}
                           // Overdue is said in words too, not only by the red edge.
                           title={`${state.overdue ? 'Overdue' : state.done ? 'Done' : 'Assignment'} · ${a.title}${cls ? ' · ' + cls.name : ''}${postLabel?.(a) ? ' · ' + postLabel(a) : ''}`}
@@ -411,10 +473,14 @@ export default function Calendar({
                     })}
                     {shownEvents.map((e) => {
                       const s = categoryStyle(e.category);
+                      const movable = Boolean(onMoveEvent && canMoveEvent?.(e));
                       return (
                         <button
                           key={e.id}
-                          className="calendar-item is-event"
+                          draggable={movable}
+                          onDragStart={movable ? dragStart('e', e.id) : undefined}
+                          onDragEnd={() => setDropDay(null)}
+                          className={'calendar-item is-event' + (movable ? ' is-movable' : '')}
                           title={`${s.label} · ${e.title}`}
                           onClick={() => onSelectEvent?.(e)}
                         >
@@ -449,7 +515,8 @@ export default function Calendar({
 
           <p className="meta calendar-caption">
             Coloured bars are course assignments; grey ones with an icon are events you
-            added. Use the <strong>+</strong> on any day to add one.
+            added. Use the <strong>+</strong> on any day to add one
+            {(onMoveAssignment || onMoveEvent) && <>, or drag your own to another day</>}.
           </p>
         </>
       )}

@@ -106,14 +106,35 @@ export const demoAssignments: Assignment[] = [
   { id: 'a12', class_id: 'c-alg2', title: 'Unit 3 test — polynomials', description: null, assigned_date: iso(-14), due_date: iso(-7), type: 'test', link: null, created_by: 't-anders', created_at: now },
   { id: 'a13', class_id: 'c-bio', title: 'Microscope lab worksheet', description: 'Complete during lab.', assigned_date: iso(-9), due_date: iso(-4), type: 'homework', link: null, created_by: 't-chen', created_at: now },
   { id: 'a14', class_id: 'c-eng', title: 'Reading log — weeks 1–2', description: null, assigned_date: iso(-12), due_date: iso(-5), type: 'homework', link: null, created_by: 't-brooks', created_at: now },
-  // Posted by a student for the class (Phase 4). Zoe has confirmed it.
+  // Posted by a student for the class (Phase 4). Leo and Zoe have it.
   { id: 'a15', class_id: 'c-alg2', title: 'Bring graph paper for §4.4', description: null, assigned_date: iso(-1), due_date: iso(4), type: 'homework', link: null, created_by: 's-leo', created_at: now },
 ];
 
-// Classmates saying "I have this too" about a student's class post.
-export const demoConfirmations: AssignmentConfirmation[] = [
-  { id: 'cf1', assignment_id: 'a15', student_id: 's-zoe', created_at: ts(-1, 19) },
-];
+// Phase 5: what each student has picked from the Market onto their calendar.
+// Mina leaves two in the Market (the Spanish presentation and Leo's graph-paper
+// post), so it has something in it on first load. Leo has his own post, as its
+// author, and Zoe has taken it too. Jay has picked nothing yet: he is what a
+// student who has just chosen their classes sees, so he opens on the Market.
+const DEMO_PICKS: Record<string, string[]> = {
+  's-mina': ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a11', 'a12', 'a13', 'a14'],
+  's-leo': ['a1', 'a2', 'a3', 'a4', 'a10', 'a11', 'a12', 'a13', 'a15'],
+  's-zoe': ['a1', 'a2', 'a5', 'a6', 'a11', 'a12', 'a14', 'a15'],
+};
+
+// Mina has moved her own copy of the osmosis lab report a day later. Only her
+// calendar shows it there; the class date is unchanged.
+const DEMO_MOVED: Record<string, string> = { 's-mina/a4': iso(7) };
+
+export const demoConfirmations: AssignmentConfirmation[] = Object.entries(DEMO_PICKS).flatMap(
+  ([student_id, ids]) =>
+    ids.map((assignment_id) => ({
+      id: `cf-${student_id}-${assignment_id}`,
+      assignment_id,
+      student_id,
+      created_at: ts(-1, 19),
+      due_date: DEMO_MOVED[`${student_id}/${assignment_id}`] ?? null,
+    })),
+);
 
 // A few things Mina has already ticked off, so the checked state is visible
 // immediately without the demo looking like nothing has been done.

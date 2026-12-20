@@ -17,6 +17,8 @@ import {
   type AuthUser,
 } from '../lib/auth';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { pickedAssignments, picksFor, unpickedAssignments } from '../lib/market';
+import { today } from '../lib/dates';
 import type {
   Announcement,
   Assignment,
@@ -86,6 +88,28 @@ interface AppState {
    * unavailable and everything else carries on as before.
    */
   classPostingAvailable: boolean;
+  /**
+   * Phase 5. False when the picks table has no due_date column yet: the
+   * database hasn't had supabase/market.sql run. The Market then says it is
+   * unavailable and students' calendars show every class assignment, as in
+   * Phase 4.
+   */
+  marketAvailable: boolean;
+  /**
+   * True for a student while the Market is available: their calendar holds
+   * only what they picked. False for teachers (whose calendar is their
+   * classes' work, as always) and while the Market is unavailable.
+   */
+  picking: boolean;
+  /** The signed-in student's picks, by assignment id. */
+  myPicks: Map<string, AssignmentConfirmation>;
+  /**
+   * The assignments on the signed-in user's calendar. A picking student's are
+   * their picks at their own dates; everyone else's are their classes' work.
+   */
+  myAssignments: Assignment[];
+  /** How many class assignments are waiting in the Market (0 when not picking). */
+  marketCount: number;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -113,6 +137,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [guardianships, setGuardianships] = useState<Guardianship[]>([]);
   const [confirmations, setConfirmations] = useState<AssignmentConfirmation[]>([]);
   const [classPostingAvailable, setClassPostingAvailable] = useState(true);
+  const [marketAvailable, setMarketAvailable] = useState(true);
   const [currentUserId, setCurrentUserIdState] = useState<string | null>(
     () => localStorage.getItem(STORAGE_KEY),
   );
@@ -166,11 +191,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Outside the Promise.all on purpose: a missing table here must not take
     // the rest of the app down with it.
     try {
-      setConfirmations(await repo.fetchConfirmations());
+      const { rows, hasDueDate } = await repo.fetchConfirmations();
+      setConfirmations(rows);
       setClassPostingAvailable(true);
+      setMarketAvailable(hasDueDate);
     } catch {
       setConfirmations([]);
       setClassPostingAvailable(false);
+      setMarketAvailable(false);
     }
   }, []);
 
@@ -331,6 +359,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [completions, currentUserId],
   );
 
+  const picking = currentUser?.role === 'student' && marketAvailable;
+  const myPicks = useMemo(
+    () => picksFor(confirmations, picking ? currentUserId : null),
+    [confirmations, currentUserId, picking],
+  );
+  const myAssignments = useMemo(() => {
+    if (picking) return pickedAssignments(assignments, myClassIds, myPicks);
+    const mine = new Set(myClassIds);
+    return assignments.filter((a) => mine.has(a.class_id));
+  }, [assignments, myClassIds, myPicks, picking]);
+
+  const marketCount = useMemo(
+    () => (picking ? unpickedAssignments(assignments, myClassIds, myPicks, today()).length : 0),
+    [assignments, myClassIds, myPicks, picking],
+  );
+
   const rosterFor = useCallback(
     (classId: string) =>
       enrollments
@@ -377,6 +421,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toggleDone,
     confirmations,
     classPostingAvailable,
+    marketAvailable,
+    picking,
+    myPicks,
+    myAssignments,
+    marketCount,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

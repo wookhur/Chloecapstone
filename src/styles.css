@@ -1534,3 +1534,50 @@ input[role='switch']:focus-visible { outline: 2px solid var(--brand); outline-of
   background: var(--surface-2); font-family: var(--font-mono);
   font-size: var(--text-xs); overflow-wrap: anywhere;
 }
+
+/* Phase 5: the Market --------------------------------------------------------*/
+.market-view { margin-bottom: var(--space-5); width: fit-content; }
+.market-unavailable { color: var(--ink-soft); margin: 0; }
+.market-course { margin-bottom: var(--space-6); }
+.market-course-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.market-course-head h2 {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  margin: 0; font-size: var(--text-base); font-weight: 600;
+}
+.market-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.market-title { font-weight: 500; color: var(--ink); }
+/* Nobody yet is the first person's claim, not an alarm: quieter, not red. */
+.market-taken.is-none { font-style: italic; }
+@media (max-width: 640px) {
+  .market-row .btn { min-height: var(--tap); flex: none; }
+  .market-course-head .btn { min-height: var(--tap); }
+}
+
+/* The Market's count on its nav item: how much is waiting to be picked. */
+.rail-glyph { position: relative; }
+.rail-badge {
+  position: absolute; top: -6px; left: calc(50% + 6px);
+  min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
+  background: var(--brand); color: #fff;
+  font-size: 0.62rem; font-weight: 600; line-height: 17px; text-align: center;
+}
+/* Something is waiting in the Market: said once, above the grid, as a link. */
+.calendar-market-hint { margin: 0 0 var(--space-3); color: var(--ink-soft); font-size: var(--text-sm); }
+
+/* Phase 5: drag your own item to another day (desktop), or set its date on the
+   card (any screen; a phone's only way). */
+.calendar-item.is-movable { cursor: grab; }
+.calendar-item.is-movable:active { cursor: grabbing; }
+.calendar-cell.is-drop-target { box-shadow: inset 0 0 0 2px var(--brand); border-radius: 4px; }
+.own-date { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.own-date-field {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font-size: var(--text-sm); color: var(--ink-soft);
+}
+.own-date-field input { width: auto; }
+@media (max-width: 640px) {
+  .own-date-field input, .own-date .btn { min-height: var(--tap); }
+}

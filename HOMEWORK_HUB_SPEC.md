@@ -418,3 +418,125 @@ worst case and production has no banner.
 - Desktop is unchanged — check a 1440 screenshot
 - Tests pass with the flag off and on; add a test for the red date number
 - Committed to `phase-2-one-app`, still not deployed
+
+---
+
+# PHASE 5 — the assignment market, and drag (build this)
+
+Phase 4 put class posts straight onto every classmate's calendar. That was the
+wrong default for two reasons, and this phase fixes both with one idea.
+
+1. **Drag was impossible.** An assignment belongs to the whole class, so a
+   student dragging "Unit 4 quiz" to Friday moved it for thirty people. Drag
+   had to be cut.
+2. **A wrong post spreads before anyone can judge it.** The confirmation count
+   arrived as a warning label on something already sitting in your week.
+
+The fix: **a class post goes to a market, not to a calendar.** You browse what
+your classes have posted, see how many classmates took it, and pick the ones
+that apply to you. What you pick becomes *your copy* — so dragging it moves
+only your date, and a post nobody picks bothers nobody.
+
+The confirmation count stops being a warning and becomes a rating you see
+*before* you take it.
+
+**Guardrails**
+
+- Build on `phase-5-market`, then **merge to `main` and deploy** when the
+  checks pass, same as Phase 4. Push `main` and `claude/file-repo-push-8z5tyn`
+  both, and confirm the live bundle changed before saying it's up.
+- **The schema change is one column**, not a new table. Put the SQL in
+  `supabase/market.sql` and append it to `schema.sql`; end the report with it
+  quoted in full and say plainly whether the live site needs it run. The live
+  site **is** on Supabase (it shows the sign-in gate), and
+  `supabase/class-posting.sql` has already been run there.
+- **Degrade, never crash.** If the column isn't there yet, the market is
+  unavailable and says so in one line; the rest of the calendar works.
+- Everything must still work in demo mode, which has no database.
+- One commit per numbered item. Screenshot at 390×844 and 1440×900.
+- **Items 1–4 are the phase. Item 5 (drag) is last and droppable** — if it
+  isn't solid, ship 1–4 and say so. A half-working drag is worse than none.
+
+## 1. The schema: one new column
+
+`assignment_confirmations` already means "this classmate has this too". Under
+this phase that is the same row as "this is on my calendar", so reuse it.
+
+- Add one nullable column, `due_date date`. Null means "the date it was posted
+  with"; a value means "the date I moved it to".
+- The poster now gets a row of their own when they post (it is on their
+  calendar too). Backfill one row per existing student-posted assignment for
+  its author, so nothing already posted loses its author's copy.
+- No new table, no new policy shape. The existing policies already say a
+  student may insert and delete only their own row; update needs the same rule
+  adding, since dragging is an update.
+
+## 2. The calendar shows only what you picked
+
+- A student's calendar shows: assignments they have a row for, plus their own
+  personal events. Nothing else.
+- The date it uses is `due_date` when set, otherwise the assignment's.
+- When a student has moved an item off its posted date, say so quietly on the
+  item's card: "Moved from Friday, December 18". They should never silently
+  believe the class date is their date.
+- Teachers are unchanged: they see their classes' assignments as they always
+  have. This whole phase is a student's view.
+
+## 3. The market
+
+A third nav item: **Calendar · Market · Classes**.
+
+- Lists, grouped by course, every assignment posted to the student's classes
+  that they have not picked. Newest first within a course.
+- Each row: title, course, the posted due date, who posted it, and how many
+  classmates have taken it ("4 classmates have this"). A teacher's post is
+  marked as the teacher's and sorts above student posts in its course.
+- One button per row: **Add**. It adds the row and the item appears on the
+  calendar at the posted date.
+- Per course, one **Add all** — the student who just wants everything should
+  not have to tap eleven times.
+- Picked items stay reachable: a "Picked" filter shows what you have taken, so
+  a student who added something by mistake can remove it. Removing takes it off
+  your calendar only.
+- A post with nobody on it yet is marked "No one yet", quietly — it is the
+  first person's claim, not an alarm.
+
+## 4. Nobody should sit at an empty calendar
+
+Opt-in's one real risk is a student opening the app to nothing. Three guards:
+
+- The Market nav item carries a count of unpicked assignments.
+- An empty (or thin) calendar says what is waiting: "7 assignments from your
+  classes are in the Market", linking there.
+- A student who has just picked classes lands on the Market, not the calendar,
+  the first time — there is nothing on the calendar yet by definition.
+
+## 5. Drag to change your own date (last; droppable)
+
+Now safe, because the date being dragged is the student's own.
+
+- **Desktop:** drag an assignment or event to another day in the month or week
+  grid. It writes `due_date` on the student's row (or the event's date) and
+  nothing else. Dragging a teacher-posted assignment you picked is fine — it is
+  your copy.
+- **Phones: do not fake drag.** Touch-dragging inside a scrolling grid is
+  unreliable. Instead the item's row opens with a date control, so changing a
+  date on a phone is two taps and always works.
+- A dragged item keeps the "Moved from …" line from item 2, and the card has a
+  one-tap way back to the posted date.
+- Nothing a student drags is ever visible to a classmate.
+
+## Done when
+
+- One new column and its SQL, runnable on the existing database, plus the
+  author backfill
+- A student's calendar shows only picked assignments and their own events
+- The Market lists unpicked class assignments with poster and take-count, and
+  Add / Add all / remove all work
+- Moving an item shows where it moved from, and the class never sees it
+- The empty-calendar guards are in place and the Market nav shows a count
+- Drag works on desktop, and phones get a date control instead
+- Works in demo mode; degrades to one honest line if the column is missing
+- Tests with the flag off and on; no console errors; phone fold budget holds
+- Merged to `main`, both branches pushed, live on duesis.com, bundle changed
+- The report ends with the SQL and whether the live site needs it run

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import * as repo from '../lib/repository';
 import { accent, subjectColor } from '../lib/subjectColor';
@@ -7,7 +8,7 @@ import { displayName } from '../lib/names';
 import Icon from '../components/Icon';
 
 export default function ClassPicker() {
-  const { currentUser, classes, enrollments, profileById, refresh } = useApp();
+  const { currentUser, classes, enrollments, profileById, refresh, picking, myPicks, marketCount } = useApp();
   const [subjectFilter, setSubjectFilter] = useState<string>('all');
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -51,9 +52,19 @@ export default function ClassPicker() {
       <div className="page-head">
         <h1>Pick your classes</h1>
         <p>
-          Choose the classes you're taking for {SCHOOL_YEAR}. Your homework feed and
-          calendar will show only these. You've selected <strong>{myClassIds.size}</strong>.
+          Choose the classes you're taking for {SCHOOL_YEAR}.{' '}
+          {picking
+            ? 'What they post goes to your Market, and you pick what goes on your calendar.'
+            : 'Your homework feed and calendar will show only these.'}{' '}
+          You've selected <strong>{myClassIds.size}</strong>.
         </p>
+        {/* Just picked classes, nothing on the calendar yet: the next stop is
+            what those classes have posted, not an empty calendar. */}
+        {picking && myPicks.size === 0 && marketCount > 0 && (
+          <Link className="btn mt-3 class-picker-next" to="/market">
+            See what your classes have posted <Icon name="arrow-right" size="0.9em" />
+          </Link>
+        )}
       </div>
 
       <div className="toolbar">

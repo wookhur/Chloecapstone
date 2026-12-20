@@ -45,7 +45,8 @@ export type IconName =
   | 'x'
   | 'alert'
   | 'info'
-  | 'layers';
+  | 'layers'
+  | 'tray';
 
 const PATHS: Record<IconName, string> = {
   home: 'M3 10.5 12 3l9 7.5M5.5 9.5V20h13V9.5M9.5 20v-6h5v6',
@@ -82,6 +83,7 @@ const PATHS: Record<IconName, string> = {
   alert: 'M12 3.5 21.5 20H2.5zM12 10v4.5M12 17.2v.1',
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.6v.1',
   layers: 'M12 3.5 21 8l-9 4.5L3 8zM3 12.5 12 17l9-4.5M3 16.8 12 21.3l9-4.5',
+  tray: 'M3.5 13.5 6 5h12l2.5 8.5V19h-17zM3.5 13.5H8.5l1 2h5l1-2h5',
 };
 
 /** Icons that read better filled than stroked. */
