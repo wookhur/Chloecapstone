@@ -86,12 +86,10 @@ export default function MarketPage() {
 
   return (
     <div className="market">
+      {/* No standing paragraph: the To pick / Picked switch says what the page
+          is. What the Market is for is said in the empty state, where it helps. */}
       <div className="page-head">
         <h1>Market</h1>
-        <p>
-          What your classes have posted. Add what applies to you and it goes on your calendar at
-          the date it was posted with.
-        </p>
       </div>
 
       {!marketAvailable ? (
@@ -124,6 +122,12 @@ export default function MarketPage() {
                   ? 'Pick your classes first, and what they post shows up here.'
                   : "You're up to date: everything your classes have posted is on your calendar."
                 : 'Nothing picked that is still to come.'}
+              {view === 'pick' && (
+                <p className="market-explain">
+                  What your classes post lands here. Add what applies to you and it goes on your
+                  calendar at the date it was posted with.
+                </p>
+              )}
             </div>
           )}
 

@@ -1556,6 +1556,7 @@ input[role='switch']:focus-visible { outline: 2px solid var(--brand); outline-of
 /* Phase 5: the Market --------------------------------------------------------*/
 .market-view { margin-bottom: var(--space-5); width: fit-content; }
 .market-unavailable { color: var(--ink-soft); margin: 0; }
+.market-explain { margin: var(--space-2) auto 0; max-width: 46ch; }
 .market-course { margin-bottom: var(--space-6); }
 .market-course-head {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
