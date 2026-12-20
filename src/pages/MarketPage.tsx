@@ -106,14 +106,14 @@ export default function MarketPage() {
               aria-pressed={view === 'pick'}
               onClick={() => setView('pick')}
             >
-              To pick · {toPick.length}
+              To pick · <span className="num">{toPick.length}</span>
             </button>
             <button
               className={`toggle ${view === 'picked' ? 'on' : ''}`}
               aria-pressed={view === 'picked'}
               onClick={() => setView('picked')}
             >
-              Picked · {picked.length}
+              Picked · <span className="num">{picked.length}</span>
             </button>
           </div>
 
