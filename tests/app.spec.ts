@@ -127,6 +127,47 @@ test.describe('market', () => {
     await expect(page.locator('.calendar-item', { hasText: 'protractor' })).toBeVisible();
   });
 
+  test('the Market nav item counts what is waiting', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const market = page.locator('.rail-item', { hasText: 'Market' });
+    await expect(market.locator('.rail-badge')).toHaveText('2');
+    await expect(market).toContainText('2 to pick');
+    await navTo(page, 'Market');
+    await page.getByRole('button', { name: 'Add Cultural presentation' }).click();
+    await expect(market.locator('.rail-badge')).toHaveText('1');
+    // Mina's calendar is full, so it doesn't nag her about the rest.
+    await navTo(page, 'Calendar');
+    await expect(page.locator('.calendar-market-hint')).toHaveCount(0);
+  });
+
+  test('a student with nothing picked opens on the Market, and an empty calendar says what is waiting', async ({ page }) => {
+    // Jay has chosen his classes and picked nothing yet.
+    await page.addInitScript(() => localStorage.setItem('hwhub.currentUserId', 's-jay'));
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/market$/);
+    await expect(page.locator('.market-row', { hasText: 'Limits practice set' })).toBeVisible();
+
+    await navTo(page, 'Calendar');
+    const hint = page.locator('.calendar-market-hint');
+    await expect(hint).toHaveText(/1 assignment from your classes is in the Market/);
+    await hint.locator('a').click();
+    await expect(page).toHaveURL(/\/market$/);
+
+    // Once something is picked, home is the calendar again and the hint goes.
+    await page.getByRole('button', { name: 'Add Limits practice set' }).click();
+    await navTo(page, 'Calendar');
+    await expect(page.locator('.calendar-market-hint')).toHaveCount(0);
+    await expect(page.locator('.calendar-item', { hasText: 'Limits practice set' }).first()).toBeVisible();
+  });
+
+  test('having just picked classes, the next step is the Market', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('hwhub.currentUserId', 's-jay'));
+    await page.goto('/courses/browse');
+    await page.getByRole('link', { name: /See what your classes have posted/ }).click();
+    await expect(page).toHaveURL(/\/market$/);
+  });
+
   test('teachers have no Market', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.anderson);

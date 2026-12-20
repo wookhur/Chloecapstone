@@ -17,7 +17,8 @@ import {
   type AuthUser,
 } from '../lib/auth';
 import { isSupabaseConfigured } from '../lib/supabase';
-import { pickedAssignments, picksFor } from '../lib/market';
+import { pickedAssignments, picksFor, unpickedAssignments } from '../lib/market';
+import { today } from '../lib/dates';
 import type {
   Announcement,
   Assignment,
@@ -107,6 +108,8 @@ interface AppState {
    * their picks at their own dates; everyone else's are their classes' work.
    */
   myAssignments: Assignment[];
+  /** How many class assignments are waiting in the Market (0 when not picking). */
+  marketCount: number;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -367,6 +370,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return assignments.filter((a) => mine.has(a.class_id));
   }, [assignments, myClassIds, myPicks, picking]);
 
+  const marketCount = useMemo(
+    () => (picking ? unpickedAssignments(assignments, myClassIds, myPicks, today()).length : 0),
+    [assignments, myClassIds, myPicks, picking],
+  );
+
   const rosterFor = useCallback(
     (classId: string) =>
       enrollments
@@ -417,6 +425,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     picking,
     myPicks,
     myAssignments,
+    marketCount,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

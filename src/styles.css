@@ -1555,3 +1555,14 @@ input[role='switch']:focus-visible { outline: 2px solid var(--brand); outline-of
   .market-row .btn { min-height: var(--tap); flex: none; }
   .market-course-head .btn { min-height: var(--tap); }
 }
+
+/* The Market's count on its nav item: how much is waiting to be picked. */
+.rail-glyph { position: relative; }
+.rail-badge {
+  position: absolute; top: -6px; left: calc(50% + 6px);
+  min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
+  background: var(--brand); color: #fff;
+  font-size: 0.62rem; font-weight: 600; line-height: 17px; text-align: center;
+}
+/* Something is waiting in the Market: said once, above the grid, as a link. */
+.calendar-market-hint { margin: 0 0 var(--space-3); color: var(--ink-soft); font-size: var(--text-sm); }

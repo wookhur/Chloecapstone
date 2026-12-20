@@ -27,8 +27,11 @@ import {
 } from '../lib/types';
 import Icon, { type IconName } from '../components/Icon';
 
+/** Fewer picked assignments to come than this, and the calendar is thin. */
+const THIN = 3;
+
 export default function CalendarPage() {
-  const { currentUser, assignments, myAssignments, calendarEvents, classById, profileById, myClassIds, refresh, isDone, classPostingAvailable, marketAvailable, picking, myPicks, confirmations } = useApp();
+  const { currentUser, assignments, myAssignments, calendarEvents, classById, profileById, myClassIds, refresh, isDone, classPostingAvailable, marketAvailable, picking, myPicks, marketCount, confirmations } = useApp();
   // By id, so the card follows the data: a moved date, an edit, a removal.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = myAssignments.find((a) => a.id === selectedId) ?? null;
@@ -59,6 +62,9 @@ export default function CalendarPage() {
   );
 
   if (!currentUser) return <div className="empty">Select a user to begin.</div>;
+
+  // Picked work still to come, to tell a thin calendar from a full one.
+  const upcomingPicked = myAssignments.filter((a) => a.due_date >= today()).length;
 
   const myCourses = myClassIds
     .map((id) => classById(id))
@@ -174,6 +180,19 @@ export default function CalendarPage() {
           }}
           onCancel={() => setShowForm(false)}
         />
+      )}
+
+      {/* An empty or thin calendar says what is waiting for it. Only then:
+          a full one doesn't need telling, and the line costs the fold. */}
+      {picking && marketCount > 0 && upcomingPicked < THIN && (
+        <p className="calendar-market-hint">
+          <Link to="/market">
+            {marketCount === 1
+              ? '1 assignment from your classes is in the Market'
+              : `${marketCount} assignments from your classes are in the Market`}{' '}
+            <Icon name="arrow-right" size="0.9em" />
+          </Link>
+        </p>
       )}
 
       {/* The calendar still shows when it's empty: opening the app should

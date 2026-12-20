@@ -113,12 +113,12 @@ export const demoAssignments: Assignment[] = [
 // Phase 5: what each student has picked from the Market onto their calendar.
 // Mina leaves two in the Market (the Spanish presentation and Leo's graph-paper
 // post), so it has something in it on first load. Leo has his own post, as its
-// author, and Zoe has taken it too.
+// author, and Zoe has taken it too. Jay has picked nothing yet: he is what a
+// student who has just chosen their classes sees, so he opens on the Market.
 const DEMO_PICKS: Record<string, string[]> = {
   's-mina': ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a11', 'a12', 'a13', 'a14'],
   's-leo': ['a1', 'a2', 'a3', 'a4', 'a10', 'a11', 'a12', 'a13', 'a15'],
   's-zoe': ['a1', 'a2', 'a5', 'a6', 'a11', 'a12', 'a14', 'a15'],
-  's-jay': ['a9'],
 };
 
 // Mina has moved her own copy of the osmosis lab report a day later. Only her

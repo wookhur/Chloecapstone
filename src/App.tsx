@@ -100,6 +100,9 @@ export default function App() {
     authUser,
     authLoading,
     signOut,
+    picking,
+    myPicks,
+    marketCount,
   } = useApp();
 
   // Auth settles first, and it decides which of two unrelated screens is
@@ -179,11 +182,15 @@ export default function App() {
   const isParent = currentUser?.role === 'parent';
   // The family view is the only screen a guardian has, so it stays their home
   // even while it's switched off; there is no link into it from anywhere else.
+  // A student with nothing picked and work waiting opens on the Market: their
+  // calendar is empty by definition, and opening the app to nothing is the
+  // one real risk of picking. Once anything is picked, home is the calendar.
+  const nothingPickedYet = picking && myPicks.size === 0 && marketCount > 0;
   const home = isParent
     ? '/family'
     : FEATURES.full
       ? (isCounselor ? '/counselor' : '/dashboard')
-      : '/calendar';
+      : nothingPickedYet ? '/market' : '/calendar';
   const nav = isCounselor
     ? COUNSELOR_NAV
     : isParent
@@ -205,8 +212,18 @@ export default function App() {
             to={item.to}
             className={({ isActive }) => `rail-item ${isActive ? 'active' : ''}`}
           >
-            <span className="rail-glyph"><Icon name={item.glyph} size="1.3rem" /></span>
+            <span className="rail-glyph">
+              <Icon name={item.glyph} size="1.3rem" />
+              {item.to === '/market' && marketCount > 0 && (
+                <span className="rail-badge" aria-hidden="true">
+                  {marketCount > 99 ? '99+' : marketCount}
+                </span>
+              )}
+            </span>
             <span className="rail-label">{item.label}</span>
+            {item.to === '/market' && marketCount > 0 && (
+              <span className="visually-hidden">, {marketCount} to pick</span>
+            )}
           </NavLink>
         ))}
       </aside>
