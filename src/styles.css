@@ -612,8 +612,10 @@ input[role='switch']:focus-visible { outline: 2px solid var(--brand); outline-of
 }
 /* Hairlines only: each cell draws its top and left edge, and the first column
    drops the left one so the grid has no outer frame. */
+/* 84px, not 110: all six weeks still show, the month is ~500px instead of
+   ~640, and the eye reaches the items sooner. A busy day still grows. */
 .calendar-cell {
-  min-height: 110px; padding: 0 4px 4px;
+  min-height: 84px; padding: 0 4px 4px;
   border-top: 1px solid var(--cal-line); border-left: 1px solid var(--cal-line);
   display: flex; flex-direction: column;
 }
@@ -630,6 +632,10 @@ input[role='switch']:focus-visible { outline: 2px solid var(--brand); outline-of
   font-family: var(--font-mono); font-variant-numeric: tabular-nums;
 }
 .calendar-cell.muted-cell .calendar-date { color: var(--cal-ink-other); }
+/* Today's cell (a column, in week view) carries a very light brand tint, so
+   the eye lands on today before it lands on the chrome. A phone's compact
+   grid keeps its transparent days: there the blue circle is enough. */
+.calendar-cell.today { background: color-mix(in srgb, var(--cal-today) 5%, var(--cal-bg)); }
 /* Today is the only thing in the grid with a filled colour of its own. */
 .calendar-cell.today .calendar-date {
   justify-content: center; padding: 0; border-radius: 50%;

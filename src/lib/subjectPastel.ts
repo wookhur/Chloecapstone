@@ -16,19 +16,22 @@ interface Pastel {
   text: string;
 }
 
+// The text tones are one step darker than the first set (each channel x0.82),
+// so a title reads at a glance instead of looking disabled. Every pair is now
+// at least 5.4:1 on its pastel; English was 3.98:1 before.
 const PASTELS: Record<string, Pastel> = {
-  Math: { bg: '#E6F1FD', text: '#2A6BB8' },
-  Science: { bg: '#E4F5EC', text: '#2E7D55' },
-  English: { bg: '#FDEDE8', text: '#C2552F' },
-  History: { bg: '#FBF3DC', text: '#8A6A1A' },
-  'World Language': { bg: '#EDEBFB', text: '#5B4FC4' },
-  'Computer Science': { bg: '#E3F2F5', text: '#276C7D' },
-  Arts: { bg: '#FBE9EF', text: '#B03A62' },
-  'PE / Health': { bg: '#EEF4E5', text: '#4C6B2C' },
+  Math: { bg: '#E6F1FD', text: '#225897' },
+  Science: { bg: '#E4F5EC', text: '#266646' },
+  English: { bg: '#FDEDE8', text: '#9F4627' },
+  History: { bg: '#FBF3DC', text: '#715715' },
+  'World Language': { bg: '#EDEBFB', text: '#4B41A1' },
+  'Computer Science': { bg: '#E3F2F5', text: '#205966' },
+  Arts: { bg: '#FBE9EF', text: '#903050' },
+  'PE / Health': { bg: '#EEF4E5', text: '#3E5824' },
 };
 
 /** A course with no subject, or one not listed above: neutral grey. */
-const FALLBACK: Pastel = { bg: '#EFEFF1', text: '#5F6368' };
+const FALLBACK: Pastel = { bg: '#EFEFF1', text: '#4E5155' };
 
 export function subjectPastel(subject: string | undefined): Pastel {
   return (subject && PASTELS[subject]) || FALLBACK;
