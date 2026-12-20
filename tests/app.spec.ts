@@ -145,7 +145,9 @@ test.describe('market', () => {
     // Jay has chosen his classes and picked nothing yet.
     await page.addInitScript(() => localStorage.setItem('hwhub.currentUserId', 's-jay'));
     await page.goto('/');
-    await expect(page).toHaveURL(/\/market$/);
+    // With the whole app back on, home is its Dashboard, as it was before.
+    if (FEATURES.full) await navTo(page, 'Market');
+    else await expect(page).toHaveURL(/\/market$/);
     await expect(page.locator('.market-row', { hasText: 'Limits practice set' })).toBeVisible();
 
     await navTo(page, 'Calendar');
