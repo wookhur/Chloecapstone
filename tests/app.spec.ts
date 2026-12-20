@@ -1368,7 +1368,7 @@ test.describe('subject colour', () => {
     // The calendar has its own pastel pair (lib/subjectPastel), mapped to the
     // same hue: Math is still blue, just as a fill with deeper blue text.
     await expect(pill).toHaveCSS('background-color', 'rgb(230, 241, 253)'); // #E6F1FD
-    await expect(pill).toHaveCSS('color', 'rgb(42, 107, 184)'); // #2A6BB8
+    await expect(pill).toHaveCSS('color', 'rgb(34, 88, 151)'); // #225897
     await expect(pill).toHaveCSS('border-top-width', '0px');
     await expect(pill.locator('.calendar-item-dot')).toHaveCount(0);
   });

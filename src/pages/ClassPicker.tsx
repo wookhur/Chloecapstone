@@ -51,12 +51,19 @@ export default function ClassPicker() {
     <div>
       <div className="page-head">
         <h1>Pick your classes</h1>
+        {/* The explanation is for someone who hasn't picked anything yet; after
+            that, the count is the only line worth a place above the list. */}
         <p>
-          Choose the classes you're taking for {SCHOOL_YEAR}.{' '}
-          {picking
-            ? 'What they post goes to your Market, and you pick what goes on your calendar.'
-            : 'Your homework feed and calendar will show only these.'}{' '}
-          You've selected <strong>{myClassIds.size}</strong>.
+          {myClassIds.size === 0 ? (
+            <>
+              Choose the classes you're taking for {SCHOOL_YEAR}.{' '}
+              {picking
+                ? 'What they post goes to your Market, and you pick what goes on your calendar.'
+                : 'Your homework feed and calendar will show only these.'}
+            </>
+          ) : (
+            <>You've selected <strong>{myClassIds.size}</strong>.</>
+          )}
         </p>
         {/* Just picked classes, nothing on the calendar yet: the next stop is
             what those classes have posted, not an empty calendar. */}

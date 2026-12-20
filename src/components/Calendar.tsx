@@ -46,7 +46,7 @@ interface Props {
    * row has no room for it, to put first on the chip row; null on a desktop.
    */
   toolbar?: (viewSwitch: ReactNode) => ReactNode;
-  /** Phone only: Export sits on the month row as an icon, after the arrows. */
+  /** Export, as an icon on the month row after the arrows. */
   onExport?: () => void;
   /**
    * Desktop drag (Phase 5): which items may be dragged, and what a drop on
@@ -323,11 +323,12 @@ export default function Calendar({
           <button className="btn ghost small calendar-arrow" aria-label={`Next ${unit}`} title={`Next ${unit}`} onClick={() => step(1)}>
             <Icon name="chevron-right" />
           </button>
-          {/* On a phone the page's action buttons are gone from above the grid
-              (adding happens from the day list), so Export lives here. */}
-          {isPhone && onExport && (
+          {/* Export is a rare job, so it is an icon after the arrows on every
+              screen rather than a button competing with the content. */}
+          {onExport && (
             <button className="btn ghost small calendar-arrow" aria-label="Export (.ics)" title="Export (.ics)" onClick={onExport}>
               <Icon name="upload" />
+              <span className="visually-hidden">Export (.ics)</span>
             </button>
           )}
         </div>

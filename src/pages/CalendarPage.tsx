@@ -140,7 +140,7 @@ export default function CalendarPage() {
   };
 
   // Everything the page puts above the grid besides the month row: the course
-  // chips and the two actions on one line, then the add-event form when open.
+  // chips on one line, then the one-line add box (or the full form when open).
   // On a phone the Month / Week switch comes first on that line.
   const toolbar = (viewSwitch: ReactNode) => (
     <>
@@ -157,13 +157,13 @@ export default function CalendarPage() {
             {myCourses.map((c) => {
               const color = subjectColor(c.subject);
               const active = courseFilter === c.id;
+              // At rest a chip is plain text and its coloured dot; only the
+              // chosen one is filled, in its subject's colour.
               return (
                 <button
                   key={c.id}
                   className={`legend-chip ${active ? 'on' : ''}`}
-                  style={active
-                    ? { background: color, borderColor: color, color: '#fff' }
-                    : { borderColor: `${color}66`, color }}
+                  style={active ? { background: color, borderColor: color, color: '#fff' } : undefined}
                   onClick={() => setCourseFilter(active ? 'all' : c.id)}
                 >
                   <span className="legend-dot" style={{ background: active ? '#fff' : color }} />
@@ -175,14 +175,8 @@ export default function CalendarPage() {
         ) : (
           <div className="cal-legend" />
         )}
-        {/* Desktop only. On a phone these were the loudest thing on screen for
-            the least important job: the day list has its own + Add, which
-            knows the day, and Export moves to the month row. */}
-        <div className="calendar-actions">
-          <button className="btn secondary small" onClick={exportCalendar}>
-            <Icon name="upload" /> Export (.ics)
-          </button>
-        </div>
+        {/* No action buttons here: adding is the line below (a phone's day
+            list has its own + Add), and Export is an icon on the month row. */}
       </div>
 
       {!showForm && (
@@ -844,7 +838,9 @@ function QuickAdd({
 
   const fellBack = !parsed.dateFound && dateOverride === null;
   return (
-    <div className={'quick-add' + (open ? ' is-open' : '')} ref={boxRef}>
+    // At rest on a desktop this is a line, not a box: it gains its border and
+    // its Add button on focus, or once something is typed (.has-text).
+    <div className={'quick-add' + (open ? ' is-open' : '') + (typed ? ' has-text' : '')} ref={boxRef}>
       <form
         className="quick-add-row"
         onSubmit={(e) => {
@@ -863,7 +859,7 @@ function QuickAdd({
             if (!e.target.value.trim()) reset();
           }}
         />
-        <button type="submit" className="btn small" disabled={!parsed.title || busy}>
+        <button type="submit" className="btn small quick-add-submit" disabled={!parsed.title || busy}>
           {busy ? 'Adding…' : toClass ? 'Post' : 'Add'}
         </button>
         <button
