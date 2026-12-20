@@ -121,6 +121,10 @@ const DEMO_PICKS: Record<string, string[]> = {
   's-jay': ['a9'],
 };
 
+// Mina has moved her own copy of the osmosis lab report a day later. Only her
+// calendar shows it there; the class date is unchanged.
+const DEMO_MOVED: Record<string, string> = { 's-mina/a4': iso(7) };
+
 export const demoConfirmations: AssignmentConfirmation[] = Object.entries(DEMO_PICKS).flatMap(
   ([student_id, ids]) =>
     ids.map((assignment_id) => ({
@@ -128,7 +132,7 @@ export const demoConfirmations: AssignmentConfirmation[] = Object.entries(DEMO_P
       assignment_id,
       student_id,
       created_at: ts(-1, 19),
-      due_date: null,
+      due_date: DEMO_MOVED[`${student_id}/${assignment_id}`] ?? null,
     })),
 );
 

@@ -10,6 +10,7 @@ import { displayName } from '../lib/names';
 import { buildICS, downloadICS } from '../lib/ical';
 import { parseQuickAdd, quickTitle } from '../lib/quickAdd';
 import { othersConfirmed, studentPoster } from '../lib/classPosts';
+import { movedFrom } from '../lib/market';
 import {
   NIGHT_BEFORE_HOUR,
   disableNotifications,
@@ -27,8 +28,11 @@ import {
 import Icon, { type IconName } from '../components/Icon';
 
 export default function CalendarPage() {
-  const { currentUser, assignments, calendarEvents, classById, profileById, myClassIds, refresh, isDone, classPostingAvailable, confirmations } = useApp();
-  const [selected, setSelected] = useState<Assignment | null>(null);
+  const { currentUser, assignments, myAssignments, calendarEvents, classById, profileById, myClassIds, refresh, isDone, classPostingAvailable, marketAvailable, picking, myPicks, confirmations } = useApp();
+  // By id, so the card follows the data: a moved date, an edit, a removal.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = myAssignments.find((a) => a.id === selectedId) ?? null;
+  const setSelected = (a: Assignment | null) => setSelectedId(a?.id ?? null);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formDate, setFormDate] = useState(today());
@@ -43,12 +47,11 @@ export default function CalendarPage() {
   // Don't keep filtering by a course the current user isn't in.
   const courseFilter = myClassIds.includes(rawCourseFilter) ? rawCourseFilter : 'all';
 
-  const mine = useMemo(() => {
-    const set = new Set(myClassIds);
-    return assignments
-      .filter((a) => set.has(a.class_id))
-      .filter((a) => courseFilter === 'all' || a.class_id === courseFilter);
-  }, [assignments, myClassIds, courseFilter]);
+  // A student's picks at their own dates, or a teacher's classes' work.
+  const mine = useMemo(
+    () => myAssignments.filter((a) => courseFilter === 'all' || a.class_id === courseFilter),
+    [myAssignments, courseFilter],
+  );
 
   const myEvents = useMemo(
     () => calendarEvents.filter((e) => e.owner_id === currentUser?.id),
@@ -147,6 +150,7 @@ export default function CalendarPage() {
           // through the teacher tools, as before.
           canPostToClass={currentUser.role === 'student'}
           classPostingAvailable={classPostingAvailable}
+          marketAvailable={marketAvailable}
           fallbackDate={quickDate}
           open={quickOpen}
           focusKey={quickFocus}
@@ -202,8 +206,10 @@ export default function CalendarPage() {
           const poster = studentPoster(a, profileById);
           if (!poster) return null;
           const from = `from ${poster.id === currentUser.id ? 'you' : displayName(poster)}`;
-          // Quietly: information, not an alarm.
-          return classPostingAvailable && othersConfirmed(a.id, confirmations) === 0
+          // A student picked it, having seen how many others have it, so the
+          // calendar only says who posted it. Without the Market (its column
+          // not there yet) it is Phase 4's: quietly, information, not an alarm.
+          return classPostingAvailable && !marketAvailable && othersConfirmed(a.id, confirmations) === 0
             ? `${from}, unconfirmed`
             : from;
         }}
@@ -220,9 +226,11 @@ export default function CalendarPage() {
           <SelectedAssignment
             key={selected.id}
             assignment={selected}
+            posted={assignments.find((a) => a.id === selected.id) ?? selected}
+            moved={picking ? movedFrom(assignments.find((a) => a.id === selected.id), myPicks.get(selected.id)) : null}
             // Only the student who posted it may fix or remove it.
             isPoster={studentPoster(selected, profileById)?.id === currentUser.id}
-            onChanged={(a) => setSelected(a)}
+            onDeleted={() => setSelectedId(null)}
           />
         </div>
       )}
@@ -261,29 +269,36 @@ export default function CalendarPage() {
  */
 function SelectedAssignment({
   assignment,
+  posted,
+  moved,
   isPoster,
-  onChanged,
+  onDeleted,
 }: {
+  /** As it sits on this calendar: at the student's own date, if they moved it. */
   assignment: Assignment;
+  /** The class's row, at the date it was posted with. */
+  posted: Assignment;
+  /** "Moved from Friday, December 18", or null when it is at the posted date. */
+  moved: string | null;
   isPoster: boolean;
-  onChanged: (a: Assignment | null) => void;
+  onDeleted: () => void;
 }) {
   const { classById, refresh } = useApp();
   const cls = classById(assignment.class_id);
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [title, setTitle] = useState(assignment.title);
-  const [due, setDue] = useState(assignment.due_date);
+  // A correction is to the class's date, not the poster's own copy of it.
+  const [title, setTitle] = useState(posted.title);
+  const [due, setDue] = useState(posted.due_date);
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
     if (!title.trim() || !due) return;
     setBusy(true);
     try {
-      const updated = await repo.updateAssignment(assignment.id, { title: title.trim(), due_date: due });
+      await repo.updateAssignment(assignment.id, { title: title.trim(), due_date: due });
       await refresh();
       setEditing(false);
-      onChanged(updated);
     } finally {
       setBusy(false);
     }
@@ -294,7 +309,7 @@ function SelectedAssignment({
     try {
       await repo.deleteAssignment(assignment.id);
       await refresh();
-      onChanged(null);
+      onDeleted();
     } finally {
       setBusy(false);
     }
@@ -307,7 +322,9 @@ function SelectedAssignment({
         cls={cls}
         onEdit={isPoster && !editing ? () => { setEditing(true); setConfirmDelete(false); } : undefined}
         onDelete={isPoster && !editing ? () => setConfirmDelete(true) : undefined}
-      />
+      >
+        {moved && <p className="meta mt-2 moved-from">{moved}</p>}
+      </AssignmentCard>
       {confirmDelete && (
         <div className="card mt-2 row-between class-post-delete" role="alert">
           <span>Delete it for everyone in {cls?.name ?? 'the class'}?</span>
@@ -332,7 +349,7 @@ function SelectedAssignment({
           <div className="row-between">
             <span className="muted text-xs">A correction: everyone in {cls?.name ?? 'the class'} sees the change.</span>
             <div className="inline gap-1">
-              <button className="btn ghost small" onClick={() => { setEditing(false); setTitle(assignment.title); setDue(assignment.due_date); }}>Cancel</button>
+              <button className="btn ghost small" onClick={() => { setEditing(false); setTitle(posted.title); setDue(posted.due_date); }}>Cancel</button>
               <button className="btn small" disabled={busy || !title.trim() || !due} onClick={save}>Save</button>
             </div>
           </div>
@@ -352,16 +369,17 @@ const eveningHour = `${NIGHT_BEFORE_HOUR > 12 ? NIGHT_BEFORE_HOUR - 12 : NIGHT_B
  * line under it says so rather than implying email or push.
  */
 function NightBefore() {
-  const { assignments, myClassIds, isDone } = useApp();
+  const { myAssignments, isDone } = useApp();
   const [on, setOn] = useState(notificationsEnabled);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  // Ticked-off work isn't news, so only unfinished work is passed along.
-  const unfinished = useMemo(() => {
-    const mine = new Set(myClassIds);
-    return assignments.filter((a) => mine.has(a.class_id) && !isDone(a.id));
-  }, [assignments, myClassIds, isDone]);
+  // Ticked-off work isn't news, so only unfinished work is passed along: what
+  // is on this student's calendar, at their own dates.
+  const unfinished = useMemo(
+    () => myAssignments.filter((a) => !isDone(a.id)),
+    [myAssignments, isDone],
+  );
 
   // Check now, then every few minutes, so a tab left open into the evening
   // still fires. Each assignment is only ever mentioned once.
@@ -604,6 +622,7 @@ function QuickAdd({
   classes,
   canPostToClass,
   classPostingAvailable,
+  marketAvailable,
   fallbackDate,
   open,
   focusKey,
@@ -615,6 +634,7 @@ function QuickAdd({
   classes: ClassInfo[];
   canPostToClass: boolean;
   classPostingAvailable: boolean;
+  marketAvailable: boolean;
   fallbackDate: string;
   open: boolean;
   focusKey: number;
@@ -670,10 +690,11 @@ function QuickAdd({
     setBusy(true);
     try {
       if (toClass) {
-        // A real assignment for the class, so it lands on every enrolled
-        // student's calendar exactly like a teacher's. created_by is the
-        // student, which is all that marks it as a class post.
-        await repo.createAssignment({
+        // A real assignment for the class, exactly like a teacher's: it goes
+        // to the class's Market. created_by is the student, which is all that
+        // marks it as a class post. The poster has it, so it goes straight
+        // onto their own calendar (Phase 5); classmates pick it if it applies.
+        const posted = await repo.createAssignment({
           class_id: cls.id,
           title: parsed.title,
           description: null,
@@ -683,6 +704,7 @@ function QuickAdd({
           link: null,
           created_by: ownerId,
         });
+        if (marketAvailable) await repo.setConfirmed(posted.id, ownerId, true);
       } else {
         await repo.createCalendarEvent({
           owner_id: ownerId,
@@ -802,7 +824,11 @@ function QuickAdd({
           {classUnavailable ? (
             <span className="quick-add-why">{classUnavailable}</span>
           ) : toClass ? (
-            <span className="quick-add-why">Everyone in {cls.name} gets this, with your name on it.</span>
+            <span className="quick-add-why">
+              {marketAvailable
+                ? `It goes on your calendar and into the ${cls.name} Market, with your name on it.`
+                : `Everyone in ${cls.name} gets this, with your name on it.`}
+            </span>
           ) : null}
           {/* Said where the post is made, because a school that hears
               "students post the homework" will ask, and this is the answer. */}

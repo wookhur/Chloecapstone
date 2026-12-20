@@ -17,6 +17,7 @@ import {
   type AuthUser,
 } from '../lib/auth';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { pickedAssignments, picksFor } from '../lib/market';
 import type {
   Announcement,
   Assignment,
@@ -93,6 +94,19 @@ interface AppState {
    * Phase 4.
    */
   marketAvailable: boolean;
+  /**
+   * True for a student while the Market is available: their calendar holds
+   * only what they picked. False for teachers (whose calendar is their
+   * classes' work, as always) and while the Market is unavailable.
+   */
+  picking: boolean;
+  /** The signed-in student's picks, by assignment id. */
+  myPicks: Map<string, AssignmentConfirmation>;
+  /**
+   * The assignments on the signed-in user's calendar. A picking student's are
+   * their picks at their own dates; everyone else's are their classes' work.
+   */
+  myAssignments: Assignment[];
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -342,6 +356,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [completions, currentUserId],
   );
 
+  const picking = currentUser?.role === 'student' && marketAvailable;
+  const myPicks = useMemo(
+    () => picksFor(confirmations, picking ? currentUserId : null),
+    [confirmations, currentUserId, picking],
+  );
+  const myAssignments = useMemo(() => {
+    if (picking) return pickedAssignments(assignments, myClassIds, myPicks);
+    const mine = new Set(myClassIds);
+    return assignments.filter((a) => mine.has(a.class_id));
+  }, [assignments, myClassIds, myPicks, picking]);
+
   const rosterFor = useCallback(
     (classId: string) =>
       enrollments
@@ -389,6 +414,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     confirmations,
     classPostingAvailable,
     marketAvailable,
+    picking,
+    myPicks,
+    myAssignments,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

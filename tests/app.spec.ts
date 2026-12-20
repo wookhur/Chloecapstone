@@ -211,7 +211,7 @@ test.describe('calendar', () => {
     await expect(page.locator('.card input[aria-label="Date"]')).toHaveValue(isoDate(1));
   });
 
-  test('the box posts to the class only when asked, and the class sees it with the poster\'s name', async ({ page }) => {
+  test('the box posts to the class only when asked, and it lands on the poster\'s calendar only', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);
     const box = page.locator('.quick-add');
@@ -224,7 +224,7 @@ test.describe('calendar', () => {
     await expect(box.locator('.quick-add-honest')).toHaveCount(0);
     await expect(myClass).toBeEnabled();
     await myClass.click();
-    await expect(box).toContainText('Everyone in Algebra II gets this');
+    await expect(box).toContainText('It goes on your calendar and into the Algebra II Market');
     // Where a class post is made, it says what it is (and only there).
     await expect(box.locator('.quick-add-honest')).toHaveText('Class posts share due dates, not answers.');
     await box.getByRole('button', { name: 'Post', exact: true }).click();
@@ -233,43 +233,57 @@ test.describe('calendar', () => {
     const mine = page.locator('.calendar-item.is-assignment', { hasText: 'worksheet 4.5' });
     await expect(mine).toBeVisible();
     await expect(page.locator('.calendar-item.is-event', { hasText: 'worksheet 4.5' })).toHaveCount(0);
-
-    // Leo is in Algebra II too: it is on his calendar, under Mina's name.
-    await signInAs(page, USERS.leo);
     await mine.click();
-    await expect(page.locator('.section:has-text("Selected assignment")')).toContainText('Posted for the class by Mina Kim');
+    await expect(page.locator('.section:has-text("Selected assignment") .class-post-by'))
+      .toHaveText(/Posted for the class by you · 1 classmate has this/);
 
-    // Jay isn't in Algebra II, so it isn't on his.
-    await signInAs(page, USERS.jay);
-    await expect(page.locator('.calendar-item', { hasText: 'worksheet 4.5' })).toHaveCount(0);
+    // Leo is in Algebra II, but it goes to his Market, not onto his calendar.
+    await signInAs(page, USERS.leo);
+    await expect(mine).toHaveCount(0);
+    // His teacher sees it with the class's work, as always.
+    await signInAs(page, USERS.anderson);
+    await expect(mine).toBeVisible();
   });
 
-  test('a class post shows who posted it and how many have it, and classmates can confirm', async ({ page }) => {
+  test('a student\'s calendar shows only what they picked, and teachers\' are unchanged', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);
-    // Leo posted this for Algebra II; Zoe has confirmed it. Leo counts too.
-    await page.click('.calendar-item.is-assignment:has-text("Bring graph paper")');
-    const card = page.locator('.section:has-text("Selected assignment")');
-    await expect(card.locator('.class-post-by')).toHaveText(/Posted for the class by Leo Fontaine · 2 classmates confirmed/);
+    await expect(page.locator('.calendar-item', { hasText: 'Quadratics worksheet' })).toBeVisible();
+    // Posted to her classes, but not picked: in the Market, not here.
+    await expect(page.locator('.calendar-item', { hasText: 'Bring graph paper' })).toHaveCount(0);
+    await expect(page.locator('.calendar-item', { hasText: 'Cultural presentation' })).toHaveCount(0);
 
-    const confirm = card.getByRole('checkbox', { name: 'I have this too' });
-    await confirm.check();
-    await expect(card.locator('.class-post-count')).toHaveText('3 classmates confirmed');
-    await confirm.uncheck();
-    await expect(card.locator('.class-post-count')).toHaveText('2 classmates confirmed');
-
-    // The poster has nothing to confirm.
+    // Leo picked his own post; the card counts him and Zoe, with no checkbox.
     await signInAs(page, USERS.leo);
     await page.click('.calendar-item.is-assignment:has-text("Bring graph paper")');
-    await expect(card.locator('.class-post-by')).toContainText('Posted for the class by you');
+    const card = page.locator('.section:has-text("Selected assignment")');
+    await expect(card.locator('.class-post-by')).toHaveText(/Posted for the class by you · 2 classmates have this/);
     await expect(card.getByRole('checkbox', { name: 'I have this too' })).toHaveCount(0);
-
     // A teacher's assignment has nothing to corroborate.
     await page.click('.calendar-item.is-assignment:has-text("Unit 4 quiz")');
     await expect(card.locator('.class-post')).toHaveCount(0);
+
+    // Ms. Anderson sees all of Algebra II's work, picked or not.
+    await signInAs(page, USERS.anderson);
+    await expect(page.locator('.calendar-item', { hasText: 'Bring graph paper' })).toBeVisible();
   });
 
-  test('a fresh class post is marked unconfirmed until a classmate confirms it', async ({ page }) => {
+  test('a moved item sits at the student\'s date and says where it moved from', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    // Mina moved her copy of the lab report a day later than the class date.
+    const moved = page.locator('.calendar-item.is-assignment', { hasText: 'Osmosis lab report' });
+    await moved.click();
+    const posted = new Date(isoDate(6) + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    await expect(page.locator('.section:has-text("Selected assignment") .moved-from')).toHaveText(`Moved from ${posted}`);
+
+    // Nobody else's calendar moves: Leo has it at the class date, with no line.
+    await signInAs(page, USERS.leo);
+    await moved.click();
+    await expect(page.locator('.moved-from')).toHaveCount(0);
+  });
+
+  test('a fresh class post counts its poster, and is not on classmates\' calendars', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);
     const box = page.locator('.quick-add');
@@ -278,18 +292,16 @@ test.describe('calendar', () => {
     await box.getByRole('button', { name: 'Post', exact: true }).click();
 
     const item = page.locator('.calendar-item.is-assignment', { hasText: 'ruler and compass' });
-    await expect(item).toHaveAttribute('title', /from you, unconfirmed/);
+    // She picked it by posting it, so the calendar just says who posted it.
+    await expect(item).toHaveAttribute('title', /from you$/);
     await item.click();
-    await expect(page.locator('.class-post-count')).toHaveText('Unconfirmed');
+    await expect(page.locator('.class-post-count')).toHaveText('1 classmate has this');
 
     await signInAs(page, USERS.zoe);
-    await item.click();
-    await page.getByRole('checkbox', { name: 'I have this too' }).check();
-    await expect(page.locator('.class-post-count')).toHaveText('2 classmates confirmed');
-    await expect(item).toHaveAttribute('title', /from Mina Kim$/);
+    await expect(item).toHaveCount(0);
   });
 
-  test('only the poster can correct or delete a class post, and it changes for everyone', async ({ page }) => {
+  test('only the poster can correct or delete a class post', async ({ page }) => {
     await page.goto('/calendar');
     await signInAs(page, USERS.mina);
     const box = page.locator('.quick-add');
@@ -298,17 +310,13 @@ test.describe('calendar', () => {
     await box.getByRole('button', { name: 'Post', exact: true }).click();
     const card = page.locator('.section:has-text("Selected assignment")');
 
-    // A classmate confirms it and ticks it done; neither lets them change it.
+    // A classmate can't change a teacher's assignment either.
     await signInAs(page, USERS.zoe);
-    await page.click('.calendar-item.is-assignment:has-text("worksheet 4.6")');
-    await card.getByRole('checkbox', { name: 'I have this too' }).check();
-    await expect(card.locator('button:has-text("Edit")')).toHaveCount(0);
-    await expect(card.locator('button:has-text("Delete")')).toHaveCount(0);
-    // Nor a teacher's assignment.
     await page.click('.calendar-item.is-assignment:has-text("Unit 4 quiz")');
     await expect(card.locator('button:has-text("Edit")')).toHaveCount(0);
+    await expect(card.locator('button:has-text("Delete")')).toHaveCount(0);
 
-    // The poster corrects the title and date: a correction everyone sees.
+    // The poster corrects the title and date: a correction to the class's row.
     await signInAs(page, USERS.mina);
     await page.click('.calendar-item.is-assignment:has-text("worksheet 4.6")');
     await card.locator('button:has-text("Edit")').click();
@@ -316,9 +324,7 @@ test.describe('calendar', () => {
     await card.locator('input[aria-label="Due"]').fill(isoDate(2));
     await card.locator('button:has-text("Save")').click();
     await expect(card).toContainText('Worksheet 4.6, odd problems only');
-    await expect(card.locator('.class-post-count')).toHaveText('2 classmates confirmed');
-
-    await signInAs(page, USERS.zoe);
+    await signInAs(page, USERS.anderson);
     await expect(page.locator('.calendar-item.is-assignment', { hasText: 'odd problems only' })).toBeVisible();
     await expect(page.locator('.calendar-item', { hasText: 'Math worksheet 4.6' })).toHaveCount(0);
 
@@ -329,7 +335,7 @@ test.describe('calendar', () => {
     await expect(card.locator('.class-post-delete')).toContainText('Delete it for everyone in Algebra II?');
     await card.locator('button:has-text("Delete for the class")').click();
     await expect(page.locator('.calendar-item', { hasText: 'odd problems only' })).toHaveCount(0);
-    await signInAs(page, USERS.zoe);
+    await signInAs(page, USERS.anderson);
     await expect(page.locator('.calendar-item', { hasText: 'odd problems only' })).toHaveCount(0);
   });
 
