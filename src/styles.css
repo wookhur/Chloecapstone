@@ -98,10 +98,14 @@
 
   /* The system stack looked fine and looked like nothing — it is whatever the
      OS ships, which is the definition of a default. Geist is self-hosted and
-     falls back to the old stack if the file never arrives. */
-  --font: 'Geist Variable', ui-sans-serif, system-ui, -apple-system,
+     falls back to the old stack, unchanged, if the file never arrives: a font
+     that fails to load looks like the app did before, never like Times. */
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system,
     BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  /* Geist Mono, for numerals that must hold still (dates, counts), and for
+     code. Never for body text. */
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, 'SF Mono',
+    Menlo, Consolas, monospace;
 
   --ease: cubic-bezier(0.2, 0, 0, 1);
 
@@ -194,7 +198,7 @@ html { scroll-behavior: smooth; }
 
 body {
   margin: 0;
-  font-family: var(--font);
+  font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--leading);
   background: var(--bg);
