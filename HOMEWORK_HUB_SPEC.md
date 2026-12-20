@@ -540,3 +540,122 @@ Now safe, because the date being dragged is the student's own.
 - Tests with the flag off and on; no console errors; phone fold budget holds
 - Merged to `main`, both branches pushed, live on duesis.com, bundle changed
 - The report ends with the SQL and whether the live site needs it run
+
+---
+
+# PHASE 6 — make it look designed, not generated (build this)
+
+The app is restrained in the right ways already: no gradients, no emoji, no drop
+shadows, hairlines rather than boxes, a warm off-white rather than pure white,
+and overdue shown as a red edge instead of red text. None of that changes.
+
+What makes it read as generated is narrower than it looks, and all of it is CSS
+and copy:
+
+1. **Every page opens with a title and an explanatory paragraph.** On a 390px
+   phone the Market spends the top 40% of the first screen explaining itself.
+   Real products put that sentence in the empty state, not above the content
+   forever.
+2. **The tools outweigh the content.** The first things the eye lands on are a
+   filled blue "All my courses" pill and a full-width empty input box. What is
+   actually due is pale and truncated.
+3. **Everything is the same.** One border, one radius, 13px for every secondary
+   line. Past the month title there is no typographic hierarchy, and the date
+   numerals shift width as the month changes.
+4. **The typeface is the system default**, which is half of the "unfinished"
+   feeling on its own.
+
+**Guardrails**
+
+- Build on `phase-6-type`, then **merge to `main` and deploy** when the checks
+  pass. Push `main` and `claude/file-repo-push-8z5tyn` both, and confirm the
+  live bundle changed.
+- **CSS, copy and markup only.** No schema change, no repository change, no
+  behaviour change. Nothing a test asserts about *what the app does* may move.
+- Every existing test must still pass. Update a test only where it asserts copy
+  this phase deliberately removes, and say which in the report.
+- The phone fold budget from Phase 2b holds: at 390×844 with the demo banner
+  showing, the first grid row and two day-list rows stay above the tab bar.
+- One commit per numbered item. Screenshot at 390×844 and 1440×900 when done.
+
+## 1. One typeface, self-hosted
+
+- Install **Geist** and **Geist Mono** as npm dependencies (`@fontsource-variable/geist`
+  and `@fontsource-variable/geist-mono`, or the non-variable `@fontsource/…`
+  packages if the variable ones aren't published) and import them in
+  `src/main.tsx`. Self-hosted and bundled: no request to a font CDN, nothing to
+  go wrong on school wifi, nothing to fail in the Netlify build.
+- `--font-sans` becomes Geist followed by **the existing stack unchanged**, so a
+  font that fails to load degrades to exactly today's look rather than to Times.
+- Add `--font-mono` for Geist Mono. It is for numerals only (item 2), not for body text.
+- Latin subset only if that is a one-line option. Report what the fonts add to
+  the bundle, gzipped.
+
+## 2. Numerals that sit still, and one display size
+
+- Calendar day numbers, the Market's counts, and the nav badge use `--font-mono`
+  with `font-variant-numeric: tabular-nums`, so 11 and 28 take the same width
+  and the grid stops shimmering when the month changes.
+- The month title is the one display-sized thing on the page: weight 600,
+  `letter-spacing: -0.02em`. Nothing else on the page goes above ~15px.
+- Secondary lines (the "Algebra II · Overdue" under an item, the Market's meta
+  line) drop to 12px with `letter-spacing: 0.005em`, so they read as a caption
+  rather than as smaller body text.
+
+## 3. No page opens with a paragraph
+
+- **Market:** delete the standing paragraph under the heading. The To pick ·
+  N / Picked · N switch already says what the page is. Move the explanation into
+  the empty state, where it is actually useful.
+- **Classes (the class picker):** keep only the sentence carrying the count
+  ("You've selected 4"); the rest goes into the state a student sees before they
+  have picked anything.
+- **Keep** the "Class posts share due dates, not answers." line. That one is
+  doing real work, and it only appears at the moment a class post is made.
+
+## 4. Tools get out of the content's way
+
+- **Quick-add:** one line, no box. A hairline underneath rather than a full
+  border, placeholder only, no visible Add button at rest. It gains its border
+  and its button on focus, or as soon as something is typed. Phones keep today's
+  behaviour, where it opens from the day list's + Add.
+- **Export (.ics):** on desktop it leaves the chip row and becomes an icon
+  button on the month row, which is where phones already put it.
+- **Course chips:** an unselected chip is plain text with its coloured dot, no
+  coloured border. Only the selected chip is filled. "All my courses" is the
+  default state, so at rest it should read as selected — not as the loudest
+  control on the screen.
+
+## 5. The grid stops shouting about emptiness
+
+- Desktop day cells: min-height from about 106px down to 84px. All six weeks
+  still show; the month takes roughly 500px instead of 640, and the eye reaches
+  the items sooner.
+- Item bars: title weight 500, and the pastel **text** colour one step darker so
+  a title reads at a glance instead of looking disabled. The pastel backgrounds
+  and the overdue red edge stay exactly as they are — the accessibility test
+  that checks the grey event fill and the red edge must still pass untouched.
+- Past days keep their 55% fade. Today's column gets a very light brand tint, so
+  the eye lands on today before it lands on the chrome.
+
+## 6. Find out why the Market's rows look faded
+
+On a 390px phone the Market's rows render pale grey with greyed-out Add buttons.
+Work out whether that is a fade-in animation a screenshot caught mid-way, a
+disabled state being applied when it shouldn't be, or a real bug. Say which in
+the report, and fix it if it is a bug.
+
+## Done when
+
+- Geist is bundled and self-hosted, with the old stack still the fallback, and
+  the report says what it costs gzipped
+- Date numerals are tabular and the month title is the only display size
+- No page carries a standing explanatory paragraph; those words live in empty
+  states
+- Quick-add is a line at rest, Export is an icon on desktop, unselected chips
+  are plain
+- The month grid is shorter, item titles read at a glance, today is tinted
+- The faded Market rows are explained, and fixed if they are a bug
+- Every existing test passes, flag off and on, with only deliberately-removed
+  copy updated; no console errors; the Phase 2b phone fold budget holds
+- Merged to `main`, both branches pushed, live on duesis.com, bundle changed
