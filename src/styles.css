@@ -1534,3 +1534,24 @@ input[role='switch']:focus-visible { outline: 2px solid var(--brand); outline-of
   background: var(--surface-2); font-family: var(--font-mono);
   font-size: var(--text-xs); overflow-wrap: anywhere;
 }
+
+/* Phase 5: the Market --------------------------------------------------------*/
+.market-view { margin-bottom: var(--space-5); width: fit-content; }
+.market-unavailable { color: var(--ink-soft); margin: 0; }
+.market-course { margin-bottom: var(--space-6); }
+.market-course-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.market-course-head h2 {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  margin: 0; font-size: var(--text-base); font-weight: 600;
+}
+.market-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.market-title { font-weight: 500; color: var(--ink); }
+/* Nobody yet is the first person's claim, not an alarm: quieter, not red. */
+.market-taken.is-none { font-style: italic; }
+@media (max-width: 640px) {
+  .market-row .btn { min-height: var(--tap); flex: none; }
+  .market-course-head .btn { min-height: var(--tap); }
+}

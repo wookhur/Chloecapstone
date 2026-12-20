@@ -13,6 +13,7 @@ import NotFound from './pages/NotFound';
 // Everything past the two screens students open first is split out, so a phone
 // on school wifi downloads a fraction of the app up front.
 const CalendarPage = lazy(() => import('./pages/CalendarPage'));
+const MarketPage = lazy(() => import('./pages/MarketPage'));
 const CoursesPage = lazy(() => import('./pages/CoursesPage'));
 const Discussions = lazy(() => import('./pages/Discussions'));
 const ClassPicker = lazy(() => import('./pages/ClassPicker'));
@@ -50,6 +51,16 @@ const COUNSELOR_NAV: NavItem[] = FEATURES.full
     ]
   : [{ to: '/calendar', glyph: 'calendar', label: 'Calendar' }];
 
+/**
+ * Phase 5: students get a third item, the Market, after the Calendar. It is a
+ * student's view (picking what goes on your calendar), so teachers keep two.
+ */
+const MARKET_ITEM: NavItem = { to: '/market', glyph: 'tray', label: 'Market' };
+const withMarket = (nav: NavItem[]): NavItem[] => {
+  const at = nav.findIndex((n) => n.to === '/calendar') + 1;
+  return [...nav.slice(0, at), MARKET_ITEM, ...nav.slice(at)];
+};
+
 // Guardians get one read-only screen; nothing here is theirs to edit.
 const PARENT_NAV: NavItem[] = [{ to: '/family', glyph: 'family', label: 'Family' }];
 
@@ -57,7 +68,7 @@ const PARENT_NAV: NavItem[] = [{ to: '/family', glyph: 'family', label: 'Family'
 // isn't yours" apart from "this address isn't anything".
 const KNOWN_PATHS = [
   '/dashboard', '/courses', '/courses/browse', '/courses/manage', '/courses/import',
-  '/courses/:classId/*', '/classes', '/teach', '/homework', '/calendar',
+  '/courses/:classId/*', '/classes', '/teach', '/homework', '/calendar', '/market',
   '/discussions', '/inbox', '/counselor', '/family',
 ];
 
@@ -173,7 +184,13 @@ export default function App() {
     : FEATURES.full
       ? (isCounselor ? '/counselor' : '/dashboard')
       : '/calendar';
-  const nav = isCounselor ? COUNSELOR_NAV : isParent ? PARENT_NAV : STUDENT_TEACHER_NAV;
+  const nav = isCounselor
+    ? COUNSELOR_NAV
+    : isParent
+      ? PARENT_NAV
+      : currentUser?.role === 'student'
+        ? withMarket(STUDENT_TEACHER_NAV)
+        : STUDENT_TEACHER_NAV;
 
   return (
     <div className="app-shell rail-layout">
@@ -315,6 +332,7 @@ export default function App() {
                 <Route path="/teach" element={<Navigate to="/courses/manage" replace />} />
                 <Route path="/homework" element={<Feed />} />
                 <Route path="/calendar" element={<CalendarPage />} />
+                <Route path="/market" element={<MarketPage />} />
                 <Route path="/discussions" element={<Discussions />} />
                 <Route path="/inbox" element={<Navigate to="/discussions" replace />} />
               </>

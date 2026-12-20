@@ -15,11 +15,14 @@ test.describe('one app', () => {
     await expect(page.locator('.calendar-grid')).toBeVisible();
   });
 
-  test('the nav is Calendar and Classes, nothing else', async ({ page }) => {
+  test('the nav is Calendar, Market and Classes for students; teachers have no Market', async ({ page }) => {
     await page.goto('/calendar');
-    await expect(page.locator('.rail-item')).toHaveText([/Calendar/, /Classes/]);
+    await signInAs(page, USERS.mina);
+    await expect(page.locator('.rail-item')).toHaveText([/Calendar/, /Market/, /Classes/]);
     await page.click('.rail-item:has-text("Classes")');
     await expect(page.locator('h1')).toHaveText('Classes');
+    await signInAs(page, USERS.anderson);
+    await expect(page.locator('.rail-item')).toHaveText([/Calendar/, /Classes/]);
   });
 
   test('no link leads into a switched-off feature', async ({ page }) => {
@@ -38,6 +41,96 @@ test.describe('one app', () => {
     await page.goto('/discussions');
     await expect(page.locator('.notfound')).toHaveCount(0);
     await expect(page.locator('h1')).toContainText('Discussions');
+  });
+});
+
+/**
+ * Phase 5: class posts go to a Market, and each student picks what applies.
+ * Navigation stays in-app: demo data lives in memory, and a page load resets it.
+ */
+test.describe('market', () => {
+  test('lists what your classes posted that you haven\'t picked, with who posted it and how many have it', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    await navTo(page, 'Market');
+    await expect(page.locator('h1')).toHaveText('Market');
+
+    const alg = page.locator('.market-course[aria-label="Algebra II"]');
+    await expect(alg.locator('.market-row')).toHaveCount(1);
+    await expect(alg.locator('.market-row')).toContainText('Bring graph paper for §4.4');
+    await expect(alg.locator('.market-row')).toContainText('Posted by Leo Fontaine · 2 classmates have this');
+    // A post nobody has taken is quiet about it, not alarming.
+    const span = page.locator('.market-course[aria-label="Spanish III"] .market-row');
+    await expect(span).toContainText('Posted by Sr. Diaz (teacher)');
+    await expect(span.locator('.market-taken')).toHaveText('No one yet');
+    await expect(span.locator('.market-taken')).toHaveClass(/is-none/);
+    // What she already picked isn't offered again.
+    await expect(page.locator('.market-row', { hasText: 'Quadratics worksheet' })).toHaveCount(0);
+
+    // Add puts it on her calendar at the date it was posted with.
+    await alg.getByRole('button', { name: 'Add Bring graph paper for §4.4' }).click();
+    await expect(alg).toHaveCount(0);
+    await navTo(page, 'Calendar');
+    await page.click('.calendar-item.is-assignment:has-text("Bring graph paper")');
+    const card = page.locator('.section:has-text("Selected assignment")');
+    await expect(card.locator('.class-post-by')).toHaveText(/Posted for the class by Leo Fontaine · 3 classmates have this/);
+    await expect(card.locator('.moved-from')).toHaveCount(0);
+  });
+
+  test('a classmate\'s fresh post reaches you through the Market, under their name', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.mina);
+    const box = page.locator('.quick-add');
+    await box.locator('input[aria-label="Add to your calendar"]').fill('Math worksheet 4.5 due tomorrow');
+    await box.getByRole('button', { name: 'My class' }).click();
+    await box.getByRole('button', { name: 'Post', exact: true }).click();
+    await expect(page.locator('.calendar-item.is-assignment', { hasText: 'worksheet 4.5' })).toBeVisible();
+
+    await signInAs(page, USERS.leo);
+    await navTo(page, 'Market');
+    const row = page.locator('.market-row', { hasText: 'worksheet 4.5' });
+    await expect(row).toContainText('Posted by Mina Kim · 1 classmate has this');
+    await row.getByRole('button', { name: /^Add / }).click();
+    await navTo(page, 'Calendar');
+    await expect(page.locator('.calendar-item.is-assignment', { hasText: 'worksheet 4.5' })).toBeVisible();
+  });
+
+  test('a teacher\'s post sorts above students\', Add all takes a course at once, and Picked removes from your calendar only', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.leo);
+    // Leo takes the Unit 4 quiz off his calendar from Picked.
+    await navTo(page, 'Market');
+    await page.getByRole('button', { name: /^Picked/ }).click();
+    await page.getByRole('button', { name: 'Remove Unit 4 quiz from my calendar' }).click();
+    await expect(page.locator('.market-row', { hasText: 'Unit 4 quiz' })).toHaveCount(0);
+    await navTo(page, 'Calendar');
+    await expect(page.locator('.calendar-item', { hasText: 'Unit 4 quiz' })).toHaveCount(0);
+    // Only from his: Mina still has it.
+    await signInAs(page, USERS.mina);
+    await expect(page.locator('.calendar-item', { hasText: 'Unit 4 quiz' })).toBeVisible();
+
+    // Zoe posts for Algebra II; in Leo's Market the teacher's quiz comes first.
+    await signInAs(page, USERS.zoe);
+    const box = page.locator('.quick-add');
+    await box.locator('input[aria-label="Add to your calendar"]').fill('Math protractor Friday');
+    await box.getByRole('button', { name: 'My class' }).click();
+    await box.getByRole('button', { name: 'Post', exact: true }).click();
+    await signInAs(page, USERS.leo);
+    await navTo(page, 'Market');
+    const alg = page.locator('.market-course[aria-label="Algebra II"]');
+    await expect(alg.locator('.market-title')).toHaveText(['Unit 4 quiz', 'protractor']);
+
+    await alg.getByRole('button', { name: 'Add all 2' }).click();
+    await expect(alg).toHaveCount(0);
+    await navTo(page, 'Calendar');
+    await expect(page.locator('.calendar-item', { hasText: 'Unit 4 quiz' })).toBeVisible();
+    await expect(page.locator('.calendar-item', { hasText: 'protractor' })).toBeVisible();
+  });
+
+  test('teachers have no Market', async ({ page }) => {
+    await page.goto('/calendar');
+    await signInAs(page, USERS.anderson);
+    await expect(page.locator('.rail-item', { hasText: 'Market' })).toHaveCount(0);
   });
 });
 
