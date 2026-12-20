@@ -241,15 +241,82 @@ export async function deleteAssignment(id: string): Promise<void> {
   if (error) throw error;
 }
 
-// --- Confirmations ("I have this too" on a classmate's class post) ------------
+// --- Confirmations, which are picks from Phase 5 on ----------------------------
 /**
  * Read separately from everything else, and allowed to fail: the table is new
  * in Phase 4 and the live database may not have it yet. The caller treats a
  * failure as "class posting isn't available here" and the rest of the app
  * carries on.
+ *
+ * Phase 5 adds one column, due_date. It is asked for by name, so a database
+ * that hasn't had supabase/market.sql run answers "no such column" (42703)
+ * rather than silently leaving it out; then the rows are read without it and
+ * hasDueDate says the Market isn't available yet.
  */
-export async function fetchConfirmations(): Promise<AssignmentConfirmation[]> {
-  return fetchTable<AssignmentConfirmation>(mem.confirmations, 'assignment_confirmations');
+export async function fetchConfirmations(): Promise<{
+  rows: AssignmentConfirmation[];
+  hasDueDate: boolean;
+}> {
+  if (!isSupabaseConfigured) return { rows: [...mem.confirmations], hasDueDate: true };
+  const { data, error } = await supabase!
+    .from('assignment_confirmations')
+    .select('id, assignment_id, student_id, created_at, due_date');
+  if (!error) return { rows: data as AssignmentConfirmation[], hasDueDate: true };
+  if (error.code !== '42703') throw error;
+  const rows = await fetchTable<AssignmentConfirmation>(mem.confirmations, 'assignment_confirmations');
+  return { rows, hasDueDate: false };
+}
+
+/**
+ * Phase 5: pick several assignments at once ("Add all"). Ones already picked
+ * are left as they are, own date included.
+ */
+export async function addPicks(assignmentIds: string[], studentId: string): Promise<void> {
+  if (assignmentIds.length === 0) return;
+  if (!isSupabaseConfigured) {
+    for (const assignmentId of assignmentIds) {
+      if (mem.confirmations.some((c) => c.assignment_id === assignmentId && c.student_id === studentId)) continue;
+      mem.confirmations.push({
+        id: uuid(),
+        assignment_id: assignmentId,
+        student_id: studentId,
+        created_at: nowISO(),
+        due_date: null,
+      });
+    }
+    return;
+  }
+  const { error } = await supabase!
+    .from('assignment_confirmations')
+    .upsert(
+      assignmentIds.map((assignment_id) => ({ assignment_id, student_id: studentId })),
+      { onConflict: 'assignment_id,student_id', ignoreDuplicates: true },
+    );
+  if (error) throw error;
+}
+
+/**
+ * Phase 5: move one student's copy of an assignment to another day, or back
+ * (null). Writes that student's row and nothing else, so no classmate sees it.
+ */
+export async function setPickDate(
+  assignmentId: string,
+  studentId: string,
+  date: string | null,
+): Promise<void> {
+  if (!isSupabaseConfigured) {
+    const mine = (c: AssignmentConfirmation) =>
+      c.assignment_id === assignmentId && c.student_id === studentId;
+    if (!mem.confirmations.some(mine)) throw new Error('That assignment is not on your calendar');
+    mem.confirmations = mem.confirmations.map((c) => (mine(c) ? { ...c, due_date: date } : c));
+    return;
+  }
+  const { error } = await supabase!
+    .from('assignment_confirmations')
+    .update({ due_date: date })
+    .eq('assignment_id', assignmentId)
+    .eq('student_id', studentId);
+  if (error) throw error;
 }
 
 /** Say "I have this too", or take it back. Returns the new state. */
@@ -268,6 +335,7 @@ export async function setConfirmed(
         assignment_id: assignmentId,
         student_id: studentId,
         created_at: nowISO(),
+        due_date: null,
       });
     }
     return confirmed;
@@ -534,6 +602,20 @@ export async function createCalendarEvents(
   const { data, error } = await supabase!.from('calendar_events').insert(rows).select();
   if (error) throw error;
   return data as CalendarEvent[];
+}
+
+/** Move an event to another day (Phase 5 drag). Events are personal already. */
+export async function updateCalendarEvent(
+  id: string,
+  patch: Partial<Pick<CalendarEvent, 'date' | 'title' | 'note'>>,
+): Promise<void> {
+  if (!isSupabaseConfigured) {
+    if (!mem.calendarEvents.some((e) => e.id === id)) throw new Error('That event no longer exists');
+    mem.calendarEvents = mem.calendarEvents.map((e) => (e.id === id ? { ...e, ...patch } : e));
+    return;
+  }
+  const { error } = await supabase!.from('calendar_events').update(patch).eq('id', id);
+  if (error) throw error;
 }
 
 export async function deleteCalendarEvent(id: string): Promise<void> {

@@ -278,3 +278,23 @@ create index assignment_confirmations_assignment_idx
 alter table assignment_confirmations enable row level security;
 create policy "pilot full access — assignment_confirmations"
   on assignment_confirmations for all to anon, authenticated using (true) with check (true);
+
+-- ---------------------------------------------------------------------------
+-- Phase 5: a class post goes to a market, and a student picks what applies.
+--
+-- assignment_confirmations already means "this classmate has this too". Under
+-- Phase 5 that is the same thing as "this is on my calendar", so a row there is
+-- a pick. One new column holds the student's own date for it:
+--   null  = the date it was posted with
+--   value = the date this student moved it to (nobody else sees it)
+-- ---------------------------------------------------------------------------
+alter table assignment_confirmations add column if not exists due_date date;
+
+-- A student who posted for the class has their own post on their calendar, so
+-- give every existing student post a row for its author.
+insert into assignment_confirmations (assignment_id, student_id)
+select a.id, a.created_by
+from assignments a
+join profiles p on p.id = a.created_by
+where p.role = 'student'
+on conflict (assignment_id, student_id) do nothing;

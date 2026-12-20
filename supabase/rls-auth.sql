@@ -134,3 +134,13 @@ drop policy if exists "remove own confirmation — assignment_confirmations" on 
 create policy "remove own confirmation — assignment_confirmations"
   on assignment_confirmations for delete to authenticated
   using (student_id = current_profile_id());
+
+-- ---------------------------------------------------------------------------
+-- Phase 5: moving your own copy is an update, so it needs the same rule the
+-- insert and delete policies already have: only your own row.
+-- ---------------------------------------------------------------------------
+drop policy if exists "change own pick — assignment_confirmations" on assignment_confirmations;
+create policy "change own pick — assignment_confirmations"
+  on assignment_confirmations for update to authenticated
+  using (student_id = current_profile_id())
+  with check (student_id = current_profile_id());

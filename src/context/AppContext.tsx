@@ -86,6 +86,13 @@ interface AppState {
    * unavailable and everything else carries on as before.
    */
   classPostingAvailable: boolean;
+  /**
+   * Phase 5. False when the picks table has no due_date column yet: the
+   * database hasn't had supabase/market.sql run. The Market then says it is
+   * unavailable and students' calendars show every class assignment, as in
+   * Phase 4.
+   */
+  marketAvailable: boolean;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -113,6 +120,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [guardianships, setGuardianships] = useState<Guardianship[]>([]);
   const [confirmations, setConfirmations] = useState<AssignmentConfirmation[]>([]);
   const [classPostingAvailable, setClassPostingAvailable] = useState(true);
+  const [marketAvailable, setMarketAvailable] = useState(true);
   const [currentUserId, setCurrentUserIdState] = useState<string | null>(
     () => localStorage.getItem(STORAGE_KEY),
   );
@@ -166,11 +174,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Outside the Promise.all on purpose: a missing table here must not take
     // the rest of the app down with it.
     try {
-      setConfirmations(await repo.fetchConfirmations());
+      const { rows, hasDueDate } = await repo.fetchConfirmations();
+      setConfirmations(rows);
       setClassPostingAvailable(true);
+      setMarketAvailable(hasDueDate);
     } catch {
       setConfirmations([]);
       setClassPostingAvailable(false);
+      setMarketAvailable(false);
     }
   }, []);
 
@@ -377,6 +388,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toggleDone,
     confirmations,
     classPostingAvailable,
+    marketAvailable,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

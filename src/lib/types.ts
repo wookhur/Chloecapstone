@@ -86,6 +86,11 @@ export interface AssignmentConfirmation {
   assignment_id: string;
   student_id: string;
   created_at: string;
+  /**
+   * Phase 5: this student's own date for it. Null means the date it was
+   * posted with. Missing entirely when the database predates the column.
+   */
+  due_date?: string | null;
 }
 
 /**
