@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { isEmbedded } from './embed';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -21,6 +22,9 @@ const DEMO_FLAG = 'hwhub.demo';
 function demoRequested(): boolean {
   if (typeof window === 'undefined') return false;
   const asked = new URLSearchParams(window.location.search).get('demo');
+  // A phone on the landing page is a picture of the demo, not a visit to it:
+  // the query string alone decides, and nothing is remembered for the tab.
+  if (isEmbedded) return asked !== null && asked !== '0' && asked !== 'false';
   try {
     if (asked === '0' || asked === 'false') {
       sessionStorage.removeItem(DEMO_FLAG);

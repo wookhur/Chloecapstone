@@ -3,9 +3,8 @@ import { Navigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import * as repo from '../lib/repository';
 import { today } from '../lib/dates';
-import { displayName } from '../lib/names';
 import { subjectColor } from '../lib/subjectColor';
-import { fullDate, takenCount, takenLabel, unpickedAssignments } from '../lib/market';
+import { fullDate, postedByLabel, takenCount, takenLabel, unpickedAssignments } from '../lib/market';
 import type { Assignment, ClassInfo } from '../lib/types';
 
 /**
@@ -52,12 +51,8 @@ export default function MarketPage() {
   if (currentUser.role !== 'student') return <Navigate to="/calendar" replace />;
 
   const isTeacherPost = (a: Assignment) => profileById(a.created_by ?? '')?.role === 'teacher';
-  const postedBy = (a: Assignment) => {
-    const author = a.created_by ? profileById(a.created_by) : undefined;
-    if (!author) return null;
-    if (author.id === currentUser.id) return 'Posted by you';
-    return `Posted by ${displayName(author)}${author.role === 'teacher' ? ' (teacher)' : ''}`;
-  };
+  const postedBy = (a: Assignment) =>
+    postedByLabel(a.created_by ? profileById(a.created_by) : undefined, currentUser.id);
 
   const run = async (key: string, work: () => Promise<unknown>) => {
     setBusy(key);

@@ -659,3 +659,144 @@ the report, and fix it if it is a bug.
 - Every existing test passes, flag off and on, with only deliberately-removed
   copy updated; no console errors; the Phase 2b phone fold budget holds
 - Merged to `main`, both branches pushed, live on duesis.com, bundle changed
+
+---
+
+# PHASE 7 — a front door (build this)
+
+Type `duesis.com` today and you get a cream page, empty but for a sign-in card
+in the middle of it. Someone who has not been told what this is learns nothing.
+The app behind that card is finished; the door to it is not.
+
+This phase builds the signed-out landing page. It is the page a teacher opens
+when a student says "we made this", and the page a student opens when a friend
+sends them the link.
+
+**Guardrails for this phase**
+
+- Branch `phase-7-landing`, merge to `main`, push both branches, deploy.
+- **New files, CSS and copy only.** No schema change, no change to what any
+  signed-in screen decides or shows. The calendar, the Market and Classes are
+  not part of this phase and must look exactly as they do now.
+- **Every figure on this page is true and checkable.** No invented count of
+  schools, students or assignments. No testimonials, no star ratings, no logos
+  of schools that do not use it. If a number cannot be pointed at in the code
+  or the seed, it does not go on the page.
+- **Do not name another product on the page.** Not TickTick, not Google
+  Classroom, not anything else. Say what this does; do not say what another
+  app fails to do. "Free" and "shared" stand on their own.
+- **The reminder's limit is stated wherever the reminder is mentioned.** It is
+  a notification in that browser, from 6 pm the evening before, while Homework
+  Hub is open on that device. It is not an email and not a phone push. The app
+  already says this honestly; the landing must not quietly drop it.
+- `?demo` still works, every existing test passes, and the Phase 2b phone fold
+  budget holds.
+- Screenshot at 390×844 and 1440×900.
+
+## 1. Where the landing lives, and where sign-in goes
+
+Signed out, `/` becomes the landing page. The sign-in card moves to
+`/sign-in`, unchanged — same email field, same "Email me a sign-in link", same
+"No password" line. Every existing route keeps working, and a signed-in
+visitor at `/` still goes where they go today.
+
+`?demo` must keep taking a visitor straight into the demo, as it does now.
+
+## 2. The sections, in order
+
+A scrolling page of full-width bands, each with its own background, no
+hairline rules between them. Two neighbouring bands never share a tone. The
+content inside every band is held to one measure.
+
+**1. Hero.** The headline, one sentence under it, two buttons, and a phone
+holding the real app.
+
+- Headline: the app's own line already exists — "Every class's due dates in
+  one place." Use it, or something equally plain. It is the largest type on
+  the site.
+- One sentence under it, not two. Something like: "Your classes post the work;
+  you pick what you have; it lands on one calendar you can drag around."
+- Two buttons: **See the demo** first and dominant, **Sign in** second.
+- The phone holds `/calendar?demo` in an iframe at 390×844, drawn smaller —
+  the real month view with the real sample data, not a picture of it. It is a
+  view, not a control: `inert`, out of the tab order, hidden from screen
+  readers. The sample beside it carries the words.
+
+**2. How it works.** Three steps, each beside its own screen, alternating
+sides. Each screen is another iframe of the real app.
+
+1. Pick your classes. → `/courses?demo`
+2. Someone posts the assignment once — a classmate or the teacher — and you
+   pick the ones you actually have. → `/market?demo`
+3. It lands on your calendar, and you can drag it to the day you'll do it. →
+   `/calendar?demo`
+
+**3. Two reasons** — the one dark band, white figures on near-black. This is
+the band that makes the page look built rather than written.
+
+- **$0** — "Free. There is no trial, no paid tier and no upgrade screen."
+- **1** — "One person types the assignment in. Everyone else in the class
+  picks it up from the Market."
+
+Two figures, not three. Do not pad to three with a number you cannot point at.
+
+**4. The Market**, its own band, because it is the thing a personal planner
+cannot do. Show a real Market row — pulled from the seed through the same code
+the Market screen uses, so it can never show a row the app would not. Say
+plainly:
+
+- An assignment posted by a classmate says who posted it and how many
+  classmates have it.
+- Nothing enters your calendar until you press Add. Your calendar is yours.
+- A teacher's post says it came from the teacher.
+
+**5. For teachers.** Short. Post it once and the class picks it up; you are
+not chasing anyone to write it down. One link into the demo as a teacher if
+that is possible without a sign-in — if it is not, drop the link rather than
+build a new route for it, and say so in the report.
+
+**6. Footer.** The mark, one line on what this is, links to the demo, sign-in
+and the Classes page, and the honest note about what the reminder is.
+
+## 3. The surface
+
+The visual language is already set by Phase 6 and is not up for revisiting:
+Geist, the warm neutrals, the one accent, tabular numerals. The landing uses
+them. Specifically:
+
+- Every band's vertical padding follows what is in it. A band holding one
+  heading and a paragraph does not get the same padding as one holding phones.
+  No band is more than about twice the height of its content.
+- No section leaves half its width empty on a laptop. A single column of text
+  either gains a second column or has its measure narrowed.
+- Course colours are the calendar's own. Wherever a course colour appears on
+  the landing, it sits on a light surface, exactly as it does in the app.
+- A little motion: each section's words fade and rise a short distance once as
+  it comes into view, about 400ms, slightly staggered; the hero's on load. All
+  of it inside `prefers-reduced-motion: no-preference`. Motion never moves a
+  calendar, a Market row or a course colour — those appear as they are.
+
+## 4. No photographs
+
+Nomistry's landing earns a photograph because the subject is a restaurant.
+This one does not: the subject is a calendar, and the calendar is the picture.
+The hero is a plain warm band with the phone and the type carrying it. Do not
+add stock photography of students.
+
+## Done when
+
+- `duesis.com` signed out is the landing page, and `/sign-in` is the card,
+  unchanged
+- The phones hold the real app, inert, showing the demo's own data
+- No two adjacent bands share a tone, and the two figures sit on a dark band
+  in white
+- Nothing on the page is a number, name or claim that cannot be pointed at in
+  the code or the seed; no other product is named
+- Wherever the reminder is mentioned, what it actually is is mentioned too
+- No band is more than about twice the height of its content, and no section
+  leaves half its width empty at 1440
+- Sections rise into view once, and nothing moves under reduced motion
+- `?demo` still works; every existing test passes flag off and on, with only
+  deliberately-changed copy updated, and changed tests are named; no console
+  errors
+- Merged to `main`, both branches pushed, live on duesis.com

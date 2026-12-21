@@ -40,8 +40,9 @@ test.describe('sign-in gate', () => {
 });
 
 test.describe('sign-in screen', () => {
+  // Phase 7 moved the card from / to /sign-in; these now open it there.
   test('the button stays out of reach until an address is typed', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/sign-in');
     const submit = page.locator('button[type=submit]');
 
     // Disabled, but styled as a quiet surface rather than a dead grey slab —
@@ -54,7 +55,7 @@ test.describe('sign-in screen', () => {
   });
 
   test('the card is centred in the viewport, not floating near the top', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/sign-in');
     const card = page.locator('.signin-card');
     const box = (await card.boundingBox())!;
     const viewport = page.viewportSize()!;
@@ -66,7 +67,7 @@ test.describe('sign-in screen', () => {
   });
 
   test('a failure explains itself instead of printing "Failed to fetch"', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/sign-in');
     await page.fill('#signin-email', 'mina@school.org');
     await page.click('button[type=submit]');
 
@@ -114,7 +115,10 @@ test.describe('demo link for showing the app to someone', () => {
     await page.goto('/?demo');
     await expect(page.locator('.rail-item').first()).toBeVisible();
 
+    // Phase 7: the door is now the landing page, with the card one click on.
     await page.goto('/?demo=0');
+    await expect(page.locator('.landing')).toBeVisible();
+    await page.goto('/sign-in');
     await expect(page.locator('.signin-card')).toBeVisible();
   });
 
@@ -217,5 +221,75 @@ test.describe('the market before its column exists', () => {
     );
     await expect(page.locator('.market-row')).toHaveCount(0);
     expect(errors).toEqual([]);
+  });
+});
+
+/** Phase 7: the front door a signed-out visitor sees at /. */
+test.describe('landing page', () => {
+  test('signed out, / is the landing and /sign-in is the card, unchanged', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.landing h1')).toHaveText("Every class's due dates in one place.");
+    await expect(page.locator('.signin-card')).toHaveCount(0);
+
+    await page.getByRole('link', { name: 'Sign in' }).first().click();
+    await expect(page).toHaveURL(/\/sign-in$/);
+    await expect(page.locator('#signin-email')).toBeVisible();
+    await expect(page.locator('button:has-text("Email me a sign-in link")')).toBeVisible();
+    await expect(page.locator('.signin-hint')).toContainText('No password');
+  });
+
+  test('See the demo comes first and takes you straight in', async ({ page }) => {
+    await page.goto('/');
+    const actions = page.locator('.hero-actions a');
+    await expect(actions.first()).toHaveText('See the demo');
+    await actions.first().click();
+    await expect(page.locator('.rail-item').first()).toBeVisible();
+    await expect(page.locator('.content')).toContainText('Sample data');
+  });
+
+  test('the phones hold the real app, inert and hidden from screen readers', async ({ page }) => {
+    await page.goto('/');
+    const frames = page.locator('.phone iframe');
+    await expect(frames).toHaveCount(4);
+    expect(await frames.evaluateAll((els) => els.map((e) => e.getAttribute('src')))).toEqual([
+      '/calendar?demo', '/courses?demo', '/market?demo', '/calendar?demo',
+    ]);
+    for (const phone of await page.locator('.phone').all()) {
+      await expect(phone).toHaveAttribute('inert', '');
+      await expect(phone).toHaveAttribute('aria-hidden', 'true');
+    }
+    await expect(frames.first()).toHaveAttribute('tabindex', '-1');
+    // The hero's phone is the demo's real month view.
+    const hero = page.frameLocator('.hero .phone iframe');
+    await expect(hero.locator('.calendar-grid')).toBeVisible();
+    await expect(hero.locator('.content')).toContainText('Sample data');
+  });
+
+  test('a framed demo leaves the visitor\'s own tab signed out', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.frameLocator('.hero .phone iframe').locator('.calendar-grid')).toBeVisible();
+    // Had the phone remembered ?demo for the tab, this would open the demo.
+    await page.goto('/sign-in');
+    await expect(page.locator('.signin-card')).toBeVisible();
+  });
+
+  test('the Market sample is the seed through the Market\'s own wording', async ({ page }) => {
+    await page.goto('/');
+    const rows = page.locator('.landing-market-sample .market-row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.filter({ hasText: 'Bring graph paper' })).toContainText(
+      'Posted by Leo Fontaine · 2 classmates have this',
+    );
+    await expect(rows.filter({ hasText: 'Cultural presentation' })).toContainText(
+      'Posted by Sr. Diaz (teacher) · No one yet',
+    );
+  });
+
+  test('the reminder is said for what it is, and no other product is named', async ({ page }) => {
+    await page.goto('/');
+    const text = await page.locator('.landing').innerText();
+    expect(text).toMatch(/notification in your browser, from 6 pm the evening before, while Homework Hub is open on that device/);
+    expect(text).toMatch(/not an email and not a phone push/);
+    expect(text).not.toMatch(/ticktick|google|classroom app|canvas|schoology|notion/i);
   });
 });

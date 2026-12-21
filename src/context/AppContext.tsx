@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { isEmbedded } from '../lib/embed';
 import * as repo from '../lib/repository';
 import {
   currentAuthUser,
@@ -139,13 +140,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [classPostingAvailable, setClassPostingAvailable] = useState(true);
   const [marketAvailable, setMarketAvailable] = useState(true);
   const [currentUserId, setCurrentUserIdState] = useState<string | null>(
-    () => localStorage.getItem(STORAGE_KEY),
+    // A framed copy on the landing page always opens as the seeded student.
+    () => (isEmbedded ? null : localStorage.getItem(STORAGE_KEY)),
   );
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(isAuthEnabled);
 
   const setCurrentUserId = useCallback((id: string | null) => {
     setCurrentUserIdState(id);
+    if (isEmbedded) return;
     if (id) localStorage.setItem(STORAGE_KEY, id);
     else localStorage.removeItem(STORAGE_KEY);
   }, []);
