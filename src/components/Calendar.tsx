@@ -12,6 +12,7 @@ import {
   type CalendarCell,
   DATE_LOCALE,
 } from '../lib/dates';
+import { isEmbedded } from '../lib/embed';
 import { pastelVars, subjectPastel } from '../lib/subjectPastel';
 import {
   CALENDAR_CATEGORIES,
@@ -93,6 +94,8 @@ type View = 'month' | 'week';
 const VIEW_KEY = 'hwhub.calendar.view';
 
 function savedView(): View {
+  // The landing's phones always show the month, whatever this browser last chose.
+  if (isEmbedded) return 'month';
   try {
     return localStorage.getItem(VIEW_KEY) === 'week' ? 'week' : 'month';
   } catch {
@@ -234,7 +237,7 @@ export default function Calendar({
 
   const setView = (next: View) => {
     try {
-      localStorage.setItem(VIEW_KEY, next);
+      if (!isEmbedded) localStorage.setItem(VIEW_KEY, next);
     } catch {
       // Private mode can refuse storage; the view still switches for now.
     }

@@ -18,6 +18,7 @@ import {
   unpickedAssignments,
 } from '../lib/market';
 import { NIGHT_BEFORE_HOUR } from '../lib/reminders';
+import { displayName } from '../lib/names';
 import { subjectColor } from '../lib/subjectColor';
 import type { Assignment, ClassInfo } from '../lib/types';
 import './landing.css';
@@ -36,6 +37,9 @@ const eveningHour = `${NIGHT_BEFORE_HOUR > 12 ? NIGHT_BEFORE_HOUR - 12 : NIGHT_B
 
 /** The demo student whose Market the sample shows. */
 const SAMPLE_STUDENT = 's-mina';
+/** The demo teacher whose post stands beside "For teachers", and who sees it. */
+const SAMPLE_TEACHER = 't-anders';
+const TEACHER_SAMPLE_STUDENT = 's-jay';
 
 /**
  * A phone holding the real app. A view, not a control: inert, out of the tab
@@ -63,25 +67,64 @@ function Phone({ src, label, eager = false }: { src: string; label: string; eage
   );
 }
 
+const profileOf = (id: string | null) => demoProfiles.find((p) => p.id === id);
+const isTeacherPost = (a: Assignment) => profileOf(a.created_by)?.role === 'teacher';
+
+/** What a demo student has still to pick today, by the Market's own rule. */
+function toPick(studentId: string): Assignment[] {
+  return unpickedAssignments(
+    demoAssignments,
+    demoEnrollments.filter((e) => e.student_id === studentId).map((e) => e.class_id),
+    picksFor(demoConfirmations, studentId),
+    today(),
+  );
+}
+
+/** One course's rows, worded as the Market words them. Only Add is a picture. */
+function MarketCourse({ cls, rows, viewerId }: { cls: ClassInfo; rows: Assignment[]; viewerId: string }) {
+  return (
+    <section className="market-course" aria-label={cls.name}>
+      <div className="market-course-head">
+        <h3>
+          <span className="legend-dot" style={{ background: subjectColor(cls.subject) }} />
+          {cls.name}
+        </h3>
+      </div>
+      <ul className="plain-list boxed">
+        {rows.map((a) => {
+          const taken = takenCount(a.id, demoConfirmations);
+          const postedBy = postedByLabel(profileOf(a.created_by), viewerId);
+          return (
+            <li className="list-row market-row" key={a.id}>
+              <div className="market-row-main">
+                <span className="market-title">{a.title}</span>
+                <span className="meta">
+                  Due {fullDate(a.due_date)}
+                  {postedBy && <> · {postedBy}</>}
+                  {' · '}
+                  <span className={'market-taken' + (taken === 0 ? ' is-none' : '')}>
+                    {takenLabel(taken)}
+                  </span>
+                </span>
+              </div>
+              <span className="btn small" aria-hidden="true">Add</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /**
  * The Market as the demo's student sees it today: the same seed and the same
  * functions the Market screen runs, so this can never show a row the app
- * wouldn't. Only the Add button is a picture of one.
+ * wouldn't.
  */
 function MarketSample() {
-  const viewer = demoProfiles.find((p) => p.id === SAMPLE_STUDENT)!;
-  const myClassIds = demoEnrollments.filter((e) => e.student_id === viewer.id).map((e) => e.class_id);
-  const rows = unpickedAssignments(
-    demoAssignments,
-    myClassIds,
-    picksFor(demoConfirmations, viewer.id),
-    today(),
-  );
-  const profile = (id: string | null) => demoProfiles.find((p) => p.id === id);
-  const isTeacherPost = (a: Assignment) => profile(a.created_by)?.role === 'teacher';
-
+  const viewer = profileOf(SAMPLE_STUDENT)!;
   const groups = new Map<string, Assignment[]>();
-  for (const a of rows) groups.set(a.class_id, [...(groups.get(a.class_id) ?? []), a]);
+  for (const a of toPick(viewer.id)) groups.set(a.class_id, [...(groups.get(a.class_id) ?? []), a]);
   const courses = [...groups.keys()]
     .map((id) => demoClasses.find((c) => c.id === id))
     .filter((c): c is ClassInfo => Boolean(c))
@@ -90,46 +133,36 @@ function MarketSample() {
   return (
     <figure className="landing-market-sample">
       {courses.map((cls) => (
-        <section className="market-course" key={cls.id} aria-label={cls.name}>
-          <div className="market-course-head">
-            <h3>
-              <span className="legend-dot" style={{ background: subjectColor(cls.subject) }} />
-              {cls.name}
-            </h3>
-          </div>
-          <ul className="plain-list boxed">
-            {[...(groups.get(cls.id) ?? [])]
-              .sort(
-                (a, b) =>
-                  Number(isTeacherPost(b)) - Number(isTeacherPost(a)) ||
-                  (b.created_at ?? '').localeCompare(a.created_at ?? '') ||
-                  a.due_date.localeCompare(b.due_date),
-              )
-              .map((a) => {
-                const taken = takenCount(a.id, demoConfirmations);
-                const postedBy = postedByLabel(profile(a.created_by), viewer.id);
-                return (
-                  <li className="list-row market-row" key={a.id}>
-                    <div className="market-row-main">
-                      <span className="market-title">{a.title}</span>
-                      <span className="meta">
-                        Due {fullDate(a.due_date)}
-                        {postedBy && <> · {postedBy}</>}
-                        {' · '}
-                        <span className={'market-taken' + (taken === 0 ? ' is-none' : '')}>
-                          {takenLabel(taken)}
-                        </span>
-                      </span>
-                    </div>
-                    <span className="btn small" aria-hidden="true">Add</span>
-                  </li>
-                );
-              })}
-          </ul>
-        </section>
+        <MarketCourse
+          key={cls.id}
+          cls={cls}
+          viewerId={viewer.id}
+          rows={[...(groups.get(cls.id) ?? [])].sort(
+            (a, b) =>
+              Number(isTeacherPost(b)) - Number(isTeacherPost(a)) ||
+              (b.created_at ?? '').localeCompare(a.created_at ?? '') ||
+              a.due_date.localeCompare(b.due_date),
+          )}
+        />
       ))}
       <figcaption>
         From the demo: what {viewer.name} has still to pick today, worded exactly as the Market words it.
+      </figcaption>
+    </figure>
+  );
+}
+
+/** One post by the demo's teacher, as a student who hasn't picked it sees it. */
+function TeacherPostSample() {
+  const viewer = profileOf(TEACHER_SAMPLE_STUDENT)!;
+  const post = toPick(viewer.id).find((a) => a.created_by === SAMPLE_TEACHER);
+  const cls = demoClasses.find((c) => c.id === post?.class_id);
+  if (!post || !cls) return null;
+  return (
+    <figure className="landing-market-sample">
+      <MarketCourse cls={cls} rows={[post]} viewerId={viewer.id} />
+      <figcaption>
+        From the demo: a post by {displayName(profileOf(SAMPLE_TEACHER))}, as {viewer.name} sees it in the Market.
       </figcaption>
     </figure>
   );
@@ -175,7 +208,10 @@ export default function Landing() {
               <BrandMark size="22" />
               Homework Hub
             </span>
-            <Link to="/sign-in" className="landing-nav-link">Sign in</Link>
+            <div className="landing-nav-actions">
+              <Link to="/sign-in" className="landing-nav-link">Sign in</Link>
+              <a className="btn landing-nav-btn" href="/?demo">See the demo</a>
+            </div>
           </nav>
 
           <div className="hero">
@@ -195,7 +231,7 @@ export default function Landing() {
                 The demo is sample data. No account needed, and nothing you change is saved.
               </p>
             </div>
-            <Phone src="/calendar?demo" label="The demo's calendar" eager />
+            <Phone src="/calendar?demo&frame" label="The demo's calendar" eager />
           </div>
         </div>
       </header>
@@ -203,7 +239,8 @@ export default function Landing() {
       <main>
         <section className="band band-how" aria-labelledby="how-title">
           <div className="band-inner">
-            <h2 id="how-title" className="band-eyebrow">How it works</h2>
+            <p className="band-eyebrow">How it works</p>
+            <h2 id="how-title" className="band-title">From the class list to your calendar in three steps.</h2>
             <ol className="steps">
               <li className="step" data-rise>
                 <div className="step-words">
@@ -214,7 +251,7 @@ export default function Landing() {
                     schedule changes.
                   </p>
                 </div>
-                <Phone src="/courses?demo" label="The demo's class list" />
+                <Phone src="/courses/browse?demo&frame" label="The demo's class list" />
               </li>
               <li className="step is-flipped" data-rise>
                 <div className="step-words">
@@ -227,7 +264,7 @@ export default function Landing() {
                     actually have from the Market.
                   </p>
                 </div>
-                <Phone src="/market?demo" label="The demo's Market" />
+                <Phone src="/market?demo&frame" label="The demo's Market" />
               </li>
               <li className="step" data-rise>
                 <div className="step-words">
@@ -240,7 +277,7 @@ export default function Landing() {
                     phone. Only your calendar moves; the class's date stays as posted.
                   </p>
                 </div>
-                <Phone src="/calendar?demo" label="The demo's calendar" />
+                <Phone src="/calendar?demo&frame" label="The demo's calendar" />
               </li>
             </ol>
           </div>
@@ -248,7 +285,8 @@ export default function Landing() {
 
         <section className="band band-dark" aria-labelledby="reasons-title" data-rise>
           <div className="band-inner">
-            <h2 id="reasons-title" className="band-eyebrow rise">Two reasons</h2>
+            <p className="band-eyebrow rise">Two reasons</p>
+            <h2 id="reasons-title" className="band-title rise">It costs nothing, and one person does the typing.</h2>
             <dl className="reasons">
               <div className="reason rise" style={{ '--i': 1 } as React.CSSProperties}>
                 <dt className="reason-figure">$0</dt>
@@ -269,7 +307,7 @@ export default function Landing() {
           <div className="band-inner landing-market">
             <div className="landing-market-words">
               <p className="band-eyebrow rise">The Market</p>
-              <h2 id="market-title" className="rise" style={{ '--i': 1 } as React.CSSProperties}>
+              <h2 id="market-title" className="band-title rise" style={{ '--i': 1 } as React.CSSProperties}>
                 Your classes' work waits here until you pick it.
               </h2>
               <ul className="landing-points">
@@ -291,17 +329,18 @@ export default function Landing() {
 
         <section className="band band-teachers" aria-labelledby="teachers-title" data-rise>
           <div className="band-inner landing-teachers">
-            <h2 id="teachers-title" className="rise">For teachers</h2>
-            <div className="rise" style={{ '--i': 1 } as React.CSSProperties}>
-              <p>
-                Post an assignment once and your class picks it up. You aren't chasing anyone to
-                write it down.
-              </p>
-              <p className="landing-teachers-link">
+            <div className="landing-teachers-words">
+              <p className="band-eyebrow rise">For teachers</p>
+              <h2 id="teachers-title" className="band-title rise" style={{ '--i': 1 } as React.CSSProperties}>
+                Post an assignment once and your class picks it up.
+              </h2>
+              <p className="landing-teachers-text rise" style={{ '--i': 2 } as React.CSSProperties}>
+                You aren't chasing anyone to write it down.{' '}
                 <a href="/?demo">Open the demo</a> and switch to Ms. Anderson at the top to see
                 it as a teacher.
               </p>
             </div>
+            <TeacherPostSample />
           </div>
         </section>
       </main>

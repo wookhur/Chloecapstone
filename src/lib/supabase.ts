@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { isEmbedded } from './embed';
+import { isEmbedded, isLandingFrame } from './embed';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -45,6 +45,17 @@ function demoRequested(): boolean {
 
 /** True when this session is deliberately showing sample data. */
 export const isDemoRequested = demoRequested();
+
+/** The demo inside one of the landing's phones: no banner, no account picker. */
+export const isDemoFrame = isDemoRequested && isLandingFrame;
+
+/**
+ * The account a phone asks for (`?demo&frame&as=t-anders`), or null for the
+ * seeded student. An id that isn't in the demo falls back to the student too.
+ */
+export const demoFrameAccount = isDemoFrame
+  ? new URLSearchParams(window.location.search).get('as')
+  : null;
 
 /**
  * True when both Supabase env vars are present *and* nobody asked for the

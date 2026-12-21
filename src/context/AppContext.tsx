@@ -17,7 +17,7 @@ import {
   signOut as authSignOut,
   type AuthUser,
 } from '../lib/auth';
-import { isSupabaseConfigured } from '../lib/supabase';
+import { demoFrameAccount, isSupabaseConfigured } from '../lib/supabase';
 import { pickedAssignments, picksFor, unpickedAssignments } from '../lib/market';
 import { today } from '../lib/dates';
 import type {
@@ -140,8 +140,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [classPostingAvailable, setClassPostingAvailable] = useState(true);
   const [marketAvailable, setMarketAvailable] = useState(true);
   const [currentUserId, setCurrentUserIdState] = useState<string | null>(
-    // A framed copy on the landing page always opens as the seeded student.
-    () => (isEmbedded ? null : localStorage.getItem(STORAGE_KEY)),
+    // A framed copy ignores the tab's saved account: it opens as the seeded
+    // student, or as the account its own URL asks for.
+    () => (isEmbedded ? demoFrameAccount : localStorage.getItem(STORAGE_KEY)),
   );
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(isAuthEnabled);

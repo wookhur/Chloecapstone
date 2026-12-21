@@ -42,6 +42,12 @@
   color: var(--ink-soft);
 }
 .band-dark .band-eyebrow { color: var(--band-dark-soft); }
+/* Every band after the hero: a small label, then one heading at this size. */
+.band-title {
+  margin: 0; max-width: 24ch;
+  font-size: clamp(1.75rem, 2.8vw, 2.25rem); font-weight: 650;
+  line-height: 1.1; letter-spacing: -0.03em; text-wrap: balance;
+}
 
 /* Header -------------------------------------------------------------------*/
 .landing-nav {
@@ -50,12 +56,15 @@
 }
 .landing-brand {
   display: inline-flex; align-items: center; gap: 0.55rem;
-  font-weight: 650; letter-spacing: var(--tracking-tight);
+  font-weight: 650; letter-spacing: var(--tracking-tight); white-space: nowrap;
 }
 .landing-nav-link {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.25rem;
+  display: inline-flex; white-space: nowrap; align-items: center; min-height: 44px; padding: 0 0.25rem;
   color: var(--ink); font-size: var(--text-sm); font-weight: 600;
 }
+
+.landing-nav-actions { display: flex; align-items: center; gap: var(--space-4); }
+.landing-nav-btn { min-height: 44px; padding: 0 1rem; white-space: nowrap; }
 
 /* Hero ---------------------------------------------------------------------*/
 .hero {
@@ -120,7 +129,7 @@
 /* Narrower than the other bands' measure, so the label lines up with the
    steps rather than hanging off to their left. */
 .band-how .band-inner { max-width: 50rem; }
-.steps { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: grid; gap: 3.5rem; }
+.steps { list-style: none; margin: 2.5rem 0 0; padding: 0; display: grid; gap: 3.5rem; }
 .step {
   display: grid;
   grid-template-columns: minmax(0, 26rem) auto;
@@ -151,7 +160,7 @@
 /* Two reasons --------------------------------------------------------------*/
 .reasons {
   display: grid; grid-template-columns: 1fr 1fr; gap: 3rem;
-  margin: var(--space-4) 0 0;
+  margin: 2.5rem 0 0;
 }
 .reason { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1.75rem; }
 .reason-figure {
@@ -172,11 +181,6 @@
 .landing-market {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   gap: 4rem; align-items: center;
-}
-.landing-market h2,
-.landing-teachers h2 {
-  margin: 0; font-size: clamp(1.6rem, 2.8vw, 2.25rem); font-weight: 650;
-  line-height: 1.1; letter-spacing: -0.03em; text-wrap: balance;
 }
 .landing-points {
   list-style: none; margin: 1.5rem 0 0; padding: 0;
@@ -199,6 +203,7 @@
 /* Rows appear as they are: the Market's own arrival cascade stays on the
    Market. */
 .landing-market-sample .plain-list.boxed > li { animation: none; }
+.landing-market-sample .market-taken { white-space: nowrap; }
 .landing-market-sample .btn { flex: none; cursor: default; }
 .landing-market-sample .btn:hover { background: var(--btn-bg); }
 .landing-market-sample figcaption {
@@ -207,15 +212,17 @@
 
 /* For teachers -------------------------------------------------------------*/
 .landing-teachers {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 4rem; align-items: baseline;
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 4rem; align-items: center;
 }
-.landing-teachers p {
-  margin: 0; max-width: 44ch;
+/* The words come first in the page, and sit on the right on a wide screen. */
+.landing-teachers-words { order: 2; }
+.landing-teachers .plain-list.boxed { background: var(--surface-2); }
+.landing-teachers-text {
+  margin: 1.25rem 0 0; max-width: 44ch;
   font-size: var(--text-md); line-height: 1.5; color: var(--ink-soft);
 }
-.landing-teachers p + p { margin-top: 0.75rem; }
-.landing-teachers-link a { font-weight: 600; }
+.landing-teachers-text a { font-weight: 600; }
 
 /* Footer -------------------------------------------------------------------*/
 .landing-foot {
@@ -253,13 +260,20 @@
   .landing-market { grid-template-columns: 1fr; gap: 2.25rem; }
 
   .band-teachers { padding: 3rem 0; }
-  .landing-teachers { grid-template-columns: 1fr; gap: 1rem; }
+  .landing-teachers { grid-template-columns: 1fr; gap: 2rem; }
+  .landing-teachers-words { order: 0; }
 
   .landing-foot { grid-template-columns: 1fr; gap: 1.5rem; }
 }
 @media (max-width: 420px) {
   .band-inner { padding-inline: 1.25rem; }
   .hero-actions .landing-btn { flex: 1 1 auto; }
+}
+@media (max-width: 380px) {
+  .landing-nav .landing-brand { gap: 0.4rem; font-size: var(--text-sm); }
+  .landing-nav-actions { gap: var(--space-2); }
+  .landing-nav-link, .landing-nav-btn { font-size: var(--text-xs); }
+  .landing-nav-btn { padding: 0 0.7rem; }
 }
 
 /* Motion -------------------------------------------------------------------*/

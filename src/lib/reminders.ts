@@ -55,7 +55,7 @@ export function notificationsEnabled(): boolean {
  * plainly instead of leaving the switch looking on.
  */
 export async function enableNotifications(): Promise<'on' | 'denied' | 'unsupported'> {
-  if (!notificationsSupported) return 'unsupported';
+  if (!notificationsSupported || isEmbedded) return 'unsupported';
   const permission =
     Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
   const granted = permission === 'granted';
@@ -64,6 +64,7 @@ export async function enableNotifications(): Promise<'on' | 'denied' | 'unsuppor
 }
 
 export function disableNotifications() {
+  if (isEmbedded) return;
   localStorage.setItem(PERMISSION_KEY, 'off');
 }
 
