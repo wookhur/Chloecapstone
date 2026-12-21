@@ -800,3 +800,74 @@ add stock photography of students.
   deliberately-changed copy updated, and changed tests are named; no console
   errors
 - Merged to `main`, both branches pushed, live on duesis.com
+
+---
+
+# PHASE 7b — the phones are showing a disclaimer, not the app
+
+Phase 7's page is right. Four things on its surface are not. Fix those and
+nothing else: same guardrails as Phase 7 — new files, CSS and copy on the
+landing only, no true-figure invented, no other product named, every existing
+test passing flag off and on, changed tests named.
+
+Branch `phase-7b-landing-fixes`, merge to `main`, push both branches, deploy.
+
+## 1. The phones show the demo banner and the account picker
+
+Every iframe on the landing opens the demo as a visitor would, so the top
+third of each phone is the yellow "Sample data. Everyone and everything here
+is made up…" banner plus the "Signed in as — Mina Kim · G10" dropdown. A
+first-time visitor's eye lands on a disclaimer and a form control instead of
+on a calendar. This is the one that matters.
+
+Add a frame mode: `?demo&frame`. In it the app is the demo exactly as it is
+now — the same seed, the same data — but
+
+- the demo banner is not rendered,
+- the account picker is not rendered (frame mode is always the seeded student,
+  or the account the URL asks for),
+- nothing it does is written back to the tab's own demo state, so the frames
+  always show the demo as shipped even if someone has been changing the demo
+  in that browser.
+
+Frame mode is for the landing's iframes only. Nothing inside the app links to
+it, and a visitor who reaches the demo any other way still gets the banner —
+the honesty about sample data is not being removed, only moved off the
+thumbnails, where the landing's own caption already says it.
+
+Each frame should also open on the part it is illustrating, so step 2's phone
+shows the Market's list rather than the top of the page.
+
+## 2. The header has no way into the demo
+
+Top right is "Sign in" alone. "See the demo" is the primary action everywhere
+else on the page and should be in the header too, as a filled button, with
+Sign in beside it as a plain link. Logo left, Sign in then the button right.
+
+## 3. The bands disagree about how big a heading is
+
+"For teachers" is display-size. "Two reasons" is a small uppercase label. "The
+Market" is a small uppercase eyebrow above a display-size line. Pick one
+system and apply it to every band: an optional small uppercase eyebrow, then
+one display-size heading. The ink band currently has no display-size line at
+all, so give it one — its two figures are not a substitute for a heading.
+
+## 4. "For teachers" leaves half its width empty
+
+The heading sits alone in the left column with two short paragraphs on the
+right. Either give the left column something real — the Market row as a
+teacher posts it, say — or narrow the whole block and centre it. Same rule as
+Phase 7: no section leaves half its width empty at 1440, and no band is more
+than about twice the height of its content.
+
+## Done when
+
+- No phone on the landing shows the demo banner or the account picker, and the
+  frames show the demo as shipped however the tab's own demo has been changed
+- Opening `?demo` without `frame` still shows the banner, unchanged
+- The header carries See the demo as a filled button, with Sign in beside it
+- Every band uses the same heading system, and the ink band has a heading
+- No section leaves half its width empty at 1440
+- `?demo` works, every existing test passes flag off and on, changed tests are
+  named, no console errors
+- Merged to `main`, both branches pushed, live on duesis.com

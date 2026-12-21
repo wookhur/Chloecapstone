@@ -252,7 +252,7 @@ test.describe('landing page', () => {
     const frames = page.locator('.phone iframe');
     await expect(frames).toHaveCount(4);
     expect(await frames.evaluateAll((els) => els.map((e) => e.getAttribute('src')))).toEqual([
-      '/calendar?demo', '/courses?demo', '/market?demo', '/calendar?demo',
+      '/calendar?demo&frame', '/courses/browse?demo&frame', '/market?demo&frame', '/calendar?demo&frame',
     ]);
     for (const phone of await page.locator('.phone').all()) {
       await expect(phone).toHaveAttribute('inert', '');
@@ -262,7 +262,10 @@ test.describe('landing page', () => {
     // The hero's phone is the demo's real month view.
     const hero = page.frameLocator('.hero .phone iframe');
     await expect(hero.locator('.calendar-grid')).toBeVisible();
-    await expect(hero.locator('.content')).toContainText('Sample data');
+    // Phase 7b: only the calendar. The caption beside it says it's sample data.
+    await expect(hero.locator('.banner.demo')).toHaveCount(0);
+    await expect(hero.locator('#user')).toHaveCount(0);
+    await expect(page.locator('.hero-note')).toContainText('The demo is sample data');
   });
 
   test('a framed demo leaves the visitor\'s own tab signed out', async ({ page }) => {
@@ -275,7 +278,7 @@ test.describe('landing page', () => {
 
   test('the Market sample is the seed through the Market\'s own wording', async ({ page }) => {
     await page.goto('/');
-    const rows = page.locator('.landing-market-sample .market-row');
+    const rows = page.locator('.band-market .market-row');
     await expect(rows).toHaveCount(2);
     await expect(rows.filter({ hasText: 'Bring graph paper' })).toContainText(
       'Posted by Leo Fontaine · 2 classmates have this',
@@ -291,5 +294,100 @@ test.describe('landing page', () => {
     expect(text).toMatch(/notification in your browser, from 6 pm the evening before, while Homework Hub is open on that device/);
     expect(text).toMatch(/not an email and not a phone push/);
     expect(text).not.toMatch(/ticktick|google|classroom app|canvas|schoology|notion/i);
+  });
+
+  test('every phone opens on what its step is about, with no banner and no picker', async ({ page }) => {
+    await page.goto('/');
+    const shows = ['.calendar-grid', '.class-card', '.market-row', '.calendar-grid'];
+    for (const [i, selector] of shows.entries()) {
+      const phone = page.locator('.phone').nth(i);
+      await phone.scrollIntoViewIfNeeded();
+      const app = phone.frameLocator('iframe');
+      const subject = app.locator(selector).first();
+      await expect(subject).toBeVisible();
+      await expect(app.locator('.banner.demo')).toHaveCount(0);
+      await expect(app.locator('#user')).toHaveCount(0);
+      // In the top half of the phone's own 844px, without scrolling.
+      const top = await subject.evaluate((el) => el.getBoundingClientRect().top);
+      expect(top, selector).toBeLessThan(422);
+    }
+  });
+
+  test('the phones show the demo as shipped, and write nothing back', async ({ page }) => {
+    await page.goto('/');
+    const hero = page.frameLocator('.hero .phone iframe');
+    await expect(hero.locator('.calendar-grid')).toBeVisible();
+
+    // What using the demo in this browser leaves behind: another account, and
+    // the week view. Set here because a signed-out load clears the account.
+    await page.evaluate(() => {
+      localStorage.setItem('hwhub.currentUserId', 't-anders');
+      localStorage.setItem('hwhub.calendar.view', 'week');
+    });
+    const stored = () => page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+    const before = await stored();
+
+    // Load the phone again, on its own, with those in place.
+    const loaded = page.waitForResponse((r) => r.url().endsWith('/calendar?demo&frame'));
+    await page.locator('.hero .phone iframe').evaluate((el: HTMLIFrameElement) => { el.src = el.src; });
+    await loaded;
+    await expect(hero.locator('.calendar-grid')).toBeVisible();
+    await expect(hero.locator('.topbar')).toContainText('student');
+    await expect(hero.getByRole('button', { name: 'Month', exact: true, includeHidden: true }))
+      .toHaveAttribute('aria-pressed', 'true');
+
+    // Changing the view inside a phone (nobody can, it's inert) saves nothing.
+    await hero.getByRole('button', { name: 'Week', exact: true, includeHidden: true })
+      .evaluate((el: HTMLElement) => el.click());
+    await expect(hero.getByRole('button', { name: 'Week', exact: true, includeHidden: true }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(await stored()).toBe(before);
+  });
+
+  test('a phone can ask for another demo account in its address', async ({ page }) => {
+    await page.goto('/');
+    const iframe = page.locator('.hero .phone iframe');
+    await iframe.evaluate((el: HTMLIFrameElement) => { el.src = '/calendar?demo&frame&as=t-anders'; });
+    const hero = page.frameLocator('.hero .phone iframe');
+    await expect(hero.locator('.topbar')).toContainText('teacher');
+    await expect(hero.locator('#user')).toHaveCount(0);
+  });
+
+  test('outside the landing, the demo keeps its banner and picker, even with &frame', async ({ page }) => {
+    for (const address of ['/calendar?demo', '/calendar?demo&frame']) {
+      await page.goto(address);
+      await expect(page.locator('.banner.demo')).toContainText('Sample data. Everyone and everything here is made up');
+      await expect(page.locator('#user')).toBeVisible();
+    }
+  });
+
+  test('the header offers Sign in, then See the demo as the filled button', async ({ page }) => {
+    await page.goto('/');
+    const links = page.locator('.landing-nav a');
+    await expect(links).toHaveText(['Sign in', 'See the demo']);
+    await expect(links.nth(0)).not.toHaveClass(/btn/);
+    await expect(links.nth(1)).toHaveClass(/(^| )btn( |$)/);
+    await expect(links.nth(1)).toHaveAttribute('href', '/?demo');
+  });
+
+  test('every band has a label and one heading, all the same size', async ({ page }) => {
+    await page.goto('/');
+    const bands = page.locator('main > .band');
+    await expect(bands).toHaveCount(4);
+    const sizes = new Set<string>();
+    for (const band of await bands.all()) {
+      await expect(band.locator('.band-eyebrow')).toHaveCount(1);
+      await expect(band.locator('h2')).toHaveCount(1);
+      sizes.add(await band.locator('h2').evaluate((el) => getComputedStyle(el).fontSize));
+    }
+    expect([...sizes], 'one heading size').toHaveLength(1);
+  });
+
+  test('For teachers shows a teacher\'s post as a student gets it', async ({ page }) => {
+    await page.goto('/');
+    const row = page.locator('.band-teachers .market-row');
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('Limits practice set');
+    await expect(row).toContainText('Posted by Ms. Anderson (teacher) · No one yet');
   });
 });

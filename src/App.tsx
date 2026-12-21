@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { NavLink, Navigate, Route, Routes, matchPath, useLocation } from 'react-router-dom';
 import { useApp } from './context/AppContext';
-import { isDemoRequested } from './lib/supabase';
+import { isDemoFrame, isDemoRequested } from './lib/supabase';
 import { FEATURES } from './lib/features';
 import Dashboard from './pages/Dashboard';
 import Feed from './pages/Feed';
@@ -261,7 +261,7 @@ export default function App() {
               <span className="meta">{currentUser?.name}</span>
               <button className="btn secondary small" onClick={signOut}>Sign out</button>
             </div>
-          ) : (
+          ) : !isDemoFrame && (
           <div className="user-switcher">
             <label htmlFor="user">Signed in as</label>
             <select
@@ -308,7 +308,8 @@ export default function App() {
             </div>
           )}
 
-          {!supabaseConnected && (
+          {/* Left out only inside the landing's phones; see lib/embed.ts. */}
+          {!supabaseConnected && !isDemoFrame && (
             <div className="banner demo">
               <span className="dot" />
               {isDemoRequested ? (
