@@ -1,4 +1,5 @@
 import { addDays, parseISO, today, toISODate } from './dates';
+import { isEmbedded } from './embed';
 import type { Assignment } from './types';
 
 /**
@@ -43,6 +44,8 @@ export const notificationsSupported = typeof Notification !== 'undefined';
 
 export function notificationsEnabled(): boolean {
   if (!notificationsSupported) return false;
+  // The landing page's phones show made-up work; they never notify about it.
+  if (isEmbedded) return false;
   return Notification.permission === 'granted' && localStorage.getItem(PERMISSION_KEY) === 'on';
 }
 

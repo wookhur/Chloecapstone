@@ -22,6 +22,8 @@ const ImportClassroom = lazy(() => import('./pages/ImportClassroom'));
 const Counselor = lazy(() => import('./pages/Counselor'));
 const Family = lazy(() => import('./pages/Family'));
 const CourseLayout = lazy(() => import('./pages/course/CourseLayout'));
+// Only a signed-out visitor sees it, so nobody signed in downloads it.
+const Landing = lazy(() => import('./pages/Landing'));
 
 interface NavItem {
   to: string;
@@ -114,8 +116,24 @@ export default function App() {
     return <div className="center-screen" role="status">Loading Homework Hub…</div>;
   }
 
-  // With Supabase connected, nothing is reachable until you sign in.
-  if (authEnabled && !authUser) return <SignIn />;
+  // With Supabase connected, nothing is reachable until you sign in. The front
+  // door is the landing page; the sign-in card is at /sign-in, and every other
+  // address still shows the card, so a deep link asks you to sign in.
+  if (authEnabled && !authUser) {
+    return (
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <Suspense fallback={<div className="center-screen" role="status">Loading Homework Hub…</div>}>
+              <Landing />
+            </Suspense>
+          }
+        />
+        <Route path="*" element={<SignIn />} />
+      </Routes>
+    );
+  }
 
   // Now the destination is known, so the wait can show the page that's coming.
   // This has to sit above the check below: mid-load there is no currentUser

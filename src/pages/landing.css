@@ -1,0 +1,277 @@
+/* ===========================================================================
+   Phase 7 — the landing page.
+
+   Bands of full width, each its own tone, no rules between them. Tones in
+   order: page, panel, near-black, sunk panel, panel, page. Neighbours never
+   match. Everything inside a band sits on one measure.
+
+   Loaded with the landing's own chunk, so no signed-in screen carries a line
+   of it, and nothing here can reach the calendar, the Market or Classes.
+   ===========================================================================*/
+.landing {
+  --measure: 68rem;
+  --band-dark: #121216;
+  --band-dark-ink: #ffffff;
+  --band-dark-soft: #b4b4bd;
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .landing { --band-dark: #000000; }
+}
+:root[data-theme='dark'] .landing { --band-dark: #000000; }
+
+.band { width: 100%; }
+.band-inner {
+  max-width: var(--measure);
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+}
+.band-hero { background: var(--bg); padding: 1.25rem 0 4.5rem; }
+.band-how { background: var(--surface); padding: 4.5rem 0 5rem; }
+.band-dark { background: var(--band-dark); color: var(--band-dark-ink); padding: 4rem 0 4.25rem; }
+.band-market { background: var(--surface-2); padding: 4.5rem 0; }
+.band-teachers { background: var(--surface); padding: 3.25rem 0; }
+.band-foot { background: var(--bg); padding: 2.75rem 0 3rem; }
+
+.band-eyebrow {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xs); font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.band-dark .band-eyebrow { color: var(--band-dark-soft); }
+
+/* Header -------------------------------------------------------------------*/
+.landing-nav {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 44px; margin-bottom: 3.5rem;
+}
+.landing-brand {
+  display: inline-flex; align-items: center; gap: 0.55rem;
+  font-weight: 650; letter-spacing: var(--tracking-tight);
+}
+.landing-nav-link {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.25rem;
+  color: var(--ink); font-size: var(--text-sm); font-weight: 600;
+}
+
+/* Hero ---------------------------------------------------------------------*/
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4rem;
+}
+.hero h1 {
+  margin: 0;
+  max-width: 13ch;
+  font-size: clamp(2.5rem, 5.2vw, 4.25rem);
+  font-weight: 650;
+  line-height: 1.02;
+  letter-spacing: -0.038em;
+  text-wrap: balance;
+}
+.hero-lede {
+  margin: 1.5rem 0 0;
+  max-width: 34ch;
+  font-size: var(--text-lg);
+  line-height: 1.45;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+.hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: 2rem; }
+.landing-btn {
+  min-height: 48px; padding: 0 1.35rem;
+  font-size: var(--text-base); border-radius: 12px;
+}
+.landing-btn:hover { text-decoration: none; }
+.hero-note { margin: 1rem 0 0; font-size: var(--text-xs); color: var(--ink-faint); }
+
+/* The phone ----------------------------------------------------------------*/
+/* The real app at 390×844, drawn smaller. Only the box is scaled; what's
+   inside is the page exactly as a phone renders it. */
+.phone {
+  --s: 0.64;
+  --bezel: 9px;
+  flex: none;
+  justify-self: center;
+  padding: var(--bezel);
+  border-radius: calc(54px * var(--s) + var(--bezel));
+  background: #1a1a1f;
+}
+.phone-screen {
+  width: calc(390px * var(--s));
+  height: calc(844px * var(--s));
+  overflow: hidden;
+  border-radius: calc(54px * var(--s));
+  background: var(--bg);
+}
+.phone iframe {
+  display: block;
+  width: 390px; height: 844px; border: 0;
+  transform: scale(var(--s));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* How it works -------------------------------------------------------------*/
+/* Narrower than the other bands' measure, so the label lines up with the
+   steps rather than hanging off to their left. */
+.band-how .band-inner { max-width: 50rem; }
+.steps { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: grid; gap: 3.5rem; }
+.step {
+  display: grid;
+  grid-template-columns: minmax(0, 26rem) auto;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 6rem;
+}
+.step .phone { --s: 0.5; }
+.step.is-flipped { grid-template-columns: auto minmax(0, 26rem); }
+.step.is-flipped .step-words { order: 2; }
+.step-num {
+  display: inline-grid; place-items: center;
+  width: 2rem; height: 2rem; border-radius: 50%;
+  background: var(--surface-2); color: var(--ink);
+  font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm); font-weight: 600;
+}
+.step h3 {
+  margin: 1rem 0 0;
+  font-size: clamp(1.4rem, 2.2vw, 1.75rem); font-weight: 650;
+  line-height: 1.15; letter-spacing: -0.024em;
+}
+.step p {
+  margin: 0.75rem 0 0; color: var(--ink-soft);
+  font-size: var(--text-md); line-height: 1.5; text-wrap: pretty;
+}
+
+/* Two reasons --------------------------------------------------------------*/
+.reasons {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3rem;
+  margin: var(--space-4) 0 0;
+}
+.reason { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1.75rem; }
+.reason-figure {
+  min-width: 2ch;
+  /* Geist, not the mono: its zero is slashed, and "$0" must not read as "$Ø". */
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(4rem, 8vw, 6.5rem); font-weight: 600;
+  line-height: 0.9; letter-spacing: -0.045em;
+  color: var(--band-dark-ink);
+}
+.reason dd {
+  margin: 0; max-width: 28ch;
+  font-size: var(--text-md); line-height: 1.5; color: var(--band-dark-soft);
+  text-wrap: pretty;
+}
+
+/* The Market ---------------------------------------------------------------*/
+.landing-market {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 4rem; align-items: center;
+}
+.landing-market h2,
+.landing-teachers h2 {
+  margin: 0; font-size: clamp(1.6rem, 2.8vw, 2.25rem); font-weight: 650;
+  line-height: 1.1; letter-spacing: -0.03em; text-wrap: balance;
+}
+.landing-points {
+  list-style: none; margin: 1.5rem 0 0; padding: 0;
+  display: grid; gap: 0.85rem;
+}
+.landing-points li {
+  position: relative; padding-left: 1.1rem;
+  font-size: var(--text-md); line-height: 1.5; color: var(--ink-soft);
+}
+.landing-points li::before {
+  content: ''; position: absolute; left: 0; top: 0.68em;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--ink-faint);
+}
+.landing-market-sample { margin: 0; }
+.landing-market-sample .market-course { margin-bottom: var(--space-5); }
+.landing-market-sample .market-course-head h3 {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  margin: 0; font-size: var(--text-base); font-weight: 600;
+}
+/* Rows appear as they are: the Market's own arrival cascade stays on the
+   Market. */
+.landing-market-sample .plain-list.boxed > li { animation: none; }
+.landing-market-sample .btn { flex: none; cursor: default; }
+.landing-market-sample .btn:hover { background: var(--btn-bg); }
+.landing-market-sample figcaption {
+  font-size: var(--text-xs); color: var(--ink-soft); line-height: 1.5;
+}
+
+/* For teachers -------------------------------------------------------------*/
+.landing-teachers {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 4rem; align-items: baseline;
+}
+.landing-teachers p {
+  margin: 0; max-width: 44ch;
+  font-size: var(--text-md); line-height: 1.5; color: var(--ink-soft);
+}
+.landing-teachers p + p { margin-top: 0.75rem; }
+.landing-teachers-link a { font-weight: 600; }
+
+/* Footer -------------------------------------------------------------------*/
+.landing-foot {
+  display: grid; grid-template-columns: 1.1fr 0.7fr 1.4fr; gap: 3rem;
+  font-size: var(--text-sm);
+}
+.landing-foot p { margin: 0.6rem 0 0; color: var(--ink-soft); line-height: 1.5; }
+.landing-foot-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.15rem; }
+.landing-foot-links a {
+  display: inline-flex; align-items: center; min-height: 32px;
+  color: var(--ink); font-weight: 500;
+}
+.landing-foot-note { margin: 0 !important; max-width: 46ch; text-wrap: pretty; }
+.landing-foot-note strong { color: var(--ink); font-weight: 600; }
+
+/* Phones and narrow windows ------------------------------------------------*/
+@media (max-width: 860px) {
+  .band-hero { padding-bottom: 3.5rem; }
+  .landing-nav { margin-bottom: 2rem; }
+  .hero { grid-template-columns: 1fr; gap: 2.75rem; }
+  .hero .phone { --s: 0.62; }
+  .hero-lede { font-size: var(--text-md); }
+
+  .band-how { padding: 3.5rem 0 4rem; }
+  .steps { gap: 3.5rem; }
+  .step, .step.is-flipped { grid-template-columns: 1fr; row-gap: 1.75rem; justify-content: stretch; }
+  .step.is-flipped .step-words { order: 0; }
+  .step .phone { --s: 0.56; }
+
+  .band-dark { padding: 3.25rem 0 3.5rem; }
+  .reasons { grid-template-columns: 1fr; gap: 2.25rem; }
+  .reason { gap: 1.25rem; }
+
+  .band-market { padding: 3.5rem 0; }
+  .landing-market { grid-template-columns: 1fr; gap: 2.25rem; }
+
+  .band-teachers { padding: 3rem 0; }
+  .landing-teachers { grid-template-columns: 1fr; gap: 1rem; }
+
+  .landing-foot { grid-template-columns: 1fr; gap: 1.5rem; }
+}
+@media (max-width: 420px) {
+  .band-inner { padding-inline: 1.25rem; }
+  .hero-actions .landing-btn { flex: 1 1 auto; }
+}
+
+/* Motion -------------------------------------------------------------------*/
+/* Words only, once, about 400ms, slightly staggered. Phones, Market rows and
+   course colours never move: they appear as they are. With motion reduced,
+   nothing here is ever hidden. */
+@media (prefers-reduced-motion: no-preference) {
+  .landing.can-rise [data-rise] .rise {
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.4s var(--ease), transform 0.4s var(--ease);
+    transition-delay: calc(var(--i, 0) * 70ms);
+  }
+  .landing.can-rise [data-rise].is-in .rise { opacity: 1; transform: none; }
+}

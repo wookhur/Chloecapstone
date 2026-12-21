@@ -1,5 +1,6 @@
 import { DATE_LOCALE, parseISO } from './dates';
-import type { Assignment, AssignmentConfirmation } from './types';
+import { displayName } from './names';
+import type { Assignment, AssignmentConfirmation, Profile } from './types';
 
 /**
  * Phase 5: a class post goes to a market, not straight onto calendars. A
@@ -77,4 +78,15 @@ export function movedFrom(
 ): string | null {
   if (!posted || !pick?.due_date || pick.due_date === posted.due_date) return null;
   return `Moved from ${fullDate(posted.due_date)}`;
+}
+
+/**
+ * "Posted by Leo Fontaine", "Posted by Sr. Diaz (teacher)", "Posted by you".
+ * Shared by the Market and the landing page's sample of it, so the landing can
+ * never word a row differently from the screen it shows.
+ */
+export function postedByLabel(author: Profile | undefined, viewerId: string): string | null {
+  if (!author) return null;
+  if (author.id === viewerId) return 'Posted by you';
+  return `Posted by ${displayName(author)}${author.role === 'teacher' ? ' (teacher)' : ''}`;
 }
