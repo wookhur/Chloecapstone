@@ -897,7 +897,7 @@ test.describe('calendar export', () => {
       page.waitForEvent('download'),
       page.click('button:has-text("Export")'),
     ]);
-    expect(download.suggestedFilename()).toBe('homework-hub.ics');
+    expect(download.suggestedFilename()).toBe('duesis.ics');
 
     const stream = await download.createReadStream();
     const chunks: Buffer[] = [];

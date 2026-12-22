@@ -6,7 +6,7 @@
 //
 // Deploy:
 //   supabase functions deploy weekly-digest
-//   supabase secrets set RESEND_API_KEY=... DIGEST_FROM="Homework Hub <hub@yourschool.org>"
+//   supabase secrets set RESEND_API_KEY=... DIGEST_FROM="Duesis <hub@yourschool.org>"
 // Schedule: see supabase/cron.sql (Sunday evening).
 //
 // Run it by hand first — it accepts ?dry=1 to build every digest and return
@@ -21,7 +21,7 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 // student's rows. It never leaves the server.
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
-const FROM = Deno.env.get('DIGEST_FROM') ?? 'Homework Hub <onboarding@resend.dev>';
+const FROM = Deno.env.get('DIGEST_FROM') ?? 'Duesis <onboarding@resend.dev>';
 
 /** Local YYYY-MM-DD in the school's timezone, not the server's UTC. */
 function todayInZone(timeZone: string): string {

@@ -3,7 +3,7 @@
 --
 -- Run AFTER deploying the Edge Function:
 --   supabase functions deploy weekly-digest
---   supabase secrets set RESEND_API_KEY=... DIGEST_FROM="Homework Hub <hub@yourschool.org>"
+--   supabase secrets set RESEND_API_KEY=... DIGEST_FROM="Duesis <hub@yourschool.org>"
 --
 -- Then edit the two placeholders below and run this in the SQL Editor.
 --

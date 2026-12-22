@@ -95,7 +95,7 @@ export default function Feed() {
           <span className="callout-icon"><Icon name="checklist" /></span>
           <div>
             Got <strong>paper homework</strong> that isn't listed here? Ask your teacher
-            to post its due date in Homework Hub — accurate dates keep everyone on track
+            to post its due date in Duesis — accurate dates keep everyone on track
             and give you one place to see what's due.
           </div>
         </div>

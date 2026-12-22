@@ -164,7 +164,7 @@ export function buildDigest(input: DigestInput): Digest {
     }
     textLines.push('');
   }
-  textLines.push('Homework Hub — due dates only. Grades live in the school system.');
+  textLines.push('Duesis — due dates only. Grades live in the school system.');
 
   const html = [
     `<p>${escapeHtml(greeting)}</p>`,
@@ -182,7 +182,7 @@ export function buildDigest(input: DigestInput): Digest {
           .join('') +
         '</ul>',
     ),
-    '<p style="margin-top:20px;color:#666;font-size:13px">Homework Hub — due dates only. Grades live in the school system.</p>',
+    '<p style="margin-top:20px;color:#666;font-size:13px">Duesis — due dates only. Grades live in the school system.</p>',
   ].join('\n');
 
   return {

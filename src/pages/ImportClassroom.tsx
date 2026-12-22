@@ -164,7 +164,7 @@ export default function ImportClassroom() {
     <div>
       <div className="page-head">
         <h1>Import from Google Classroom</h1>
-        <p>Bring your Google Classroom courses, assignments, and announcements into Homework Hub.</p>
+        <p>Bring your Google Classroom courses, assignments, and announcements into Duesis.</p>
       </div>
 
       {!isGoogleClassroomConfigured && (

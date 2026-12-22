@@ -96,7 +96,7 @@ export default function DueSoon() {
       {!remindersOn && notificationsSupported && (
         <p className="meta mt-2">
           Turn on reminders and your device will tell you about these even when
-          Homework Hub isn't open.
+          Duesis isn't open.
         </p>
       )}
     </section>
