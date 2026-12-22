@@ -203,10 +203,10 @@ export default function Landing() {
     <div className="landing" ref={root}>
       <header className="band band-hero" data-rise>
         <div className="band-inner">
-          <nav className="landing-nav" aria-label="Homework Hub">
+          <nav className="landing-nav" aria-label="Duesis">
             <span className="landing-brand">
               <BrandMark size="22" />
-              Homework Hub
+              Duesis
             </span>
             <div className="landing-nav-actions">
               <Link to="/sign-in" className="landing-nav-link">Sign in</Link>
@@ -350,11 +350,11 @@ export default function Landing() {
           <div>
             <span className="landing-brand">
               <BrandMark size="20" />
-              Homework Hub
+              Duesis
             </span>
             <p>Every class's due dates on one calendar, picked by you.</p>
           </div>
-          <nav aria-label="Homework Hub links">
+          <nav aria-label="Duesis links">
             <ul className="landing-foot-links">
               <li><a href="/?demo">See the demo</a></li>
               <li><Link to="/sign-in">Sign in</Link></li>
@@ -363,7 +363,7 @@ export default function Landing() {
           </nav>
           <p className="landing-foot-note">
             <strong>Remind me the night before</strong> is a notification in your browser, from{' '}
-            {eveningHour} the evening before, while Homework Hub is open on that device. It is
+            {eveningHour} the evening before, while Duesis is open on that device. It is
             not an email and not a phone push.
           </p>
         </div>

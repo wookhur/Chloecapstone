@@ -115,9 +115,9 @@ export default function CalendarPage() {
         assignments: mine,
         events: myEvents,
         classById,
-        calendarName: `Homework Hub — ${displayName(currentUser)}`,
+        calendarName: `Duesis — ${displayName(currentUser)}`,
       }),
-      'homework-hub.ics',
+      'duesis.ics',
     );
   };
 
@@ -514,7 +514,7 @@ function NightBefore() {
       </label>
       {problem && <p className="night-before-problem" role="status">{problem}</p>}
       <p className="meta">
-        A notification in this browser, from {eveningHour} the evening before, while Homework Hub
+        A notification in this browser, from {eveningHour} the evening before, while Duesis
         is open on this device. Not an email or a phone push.
       </p>
     </div>

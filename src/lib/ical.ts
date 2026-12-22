@@ -64,13 +64,13 @@ export function buildICS({
   assignments,
   events,
   classById,
-  calendarName = 'Homework Hub',
+  calendarName = 'Duesis',
 }: BuildInput): string {
   const now = stamp();
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Homework Hub//EN',
+    'PRODID:-//Duesis//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeText(calendarName)}`,
@@ -112,7 +112,7 @@ export function buildICS({
 }
 
 /** Trigger a download of the given calendar content. */
-export function downloadICS(content: string, filename = 'homework-hub.ics') {
+export function downloadICS(content: string, filename = 'duesis.ics') {
   const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

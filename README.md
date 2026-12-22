@@ -1,4 +1,4 @@
-# 🗓️ Homework Hub
+# 🗓️ Duesis
 
 A homework & course hub for school. Students pick their classes and see
 everything due in one place — a feed and a personal calendar — talk with each
@@ -156,7 +156,7 @@ the app is running on a Sunday evening, so the send comes from the server.
 
 ```bash
 supabase functions deploy weekly-digest
-supabase secrets set RESEND_API_KEY=... DIGEST_FROM="Homework Hub <hub@yourschool.org>"
+supabase secrets set RESEND_API_KEY=... DIGEST_FROM="Duesis <hub@yourschool.org>"
 ```
 
 Then edit the two placeholders in [`supabase/cron.sql`](./supabase/cron.sql)
@@ -173,7 +173,7 @@ dashboard is exactly what arrives.
 ### Connect Google Classroom (read-only import)
 
 **Courses → 🎓 Import from Google Classroom** pulls your Classroom courses,
-their coursework (with due dates), and announcements into Homework Hub. With no
+their coursework (with due dates), and announcements into Duesis. With no
 credentials it runs a built-in **demo import** using sample data, so the whole
 flow works out of the box.
 

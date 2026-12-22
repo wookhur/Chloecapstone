@@ -871,3 +871,61 @@ than about twice the height of its content.
 - `?demo` works, every existing test passes flag off and on, changed tests are
   named, no console errors
 - Merged to `main`, both branches pushed, live on duesis.com
+
+---
+
+# PHASE 7c — the app is called Duesis
+
+The product's name is **Duesis**, after the domain it lives on. "Homework Hub"
+was a working title and is now wrong everywhere it appears.
+
+Branch `phase-7c-rename`, merge to `main`, push both branches, deploy.
+
+## What changes
+
+Every visible "Homework Hub" becomes "Duesis". That includes, at least:
+
+- the wordmark in the app's top bar and in the landing's header and footer
+- the browser tab title on every page, and the page's meta description
+- the PWA manifest's `name` and `short_name`
+- the sign-in card's heading
+- the reminder's own sentence, which currently reads "…while Homework Hub is
+  open on that device" — it must still say exactly what the reminder is, only
+  with the new name
+- any aria-label, alt text or screen-reader string carrying the old name
+- the landing's footer line
+
+Find them by searching the source for the string rather than by memory, and
+say in the report how many places changed.
+
+## What does not change
+
+- The tagline stays: "Every class's due dates in one place."
+- The mark (the icon) is unchanged. Only the word beside it changes.
+- No URL, route, repo name, database table, column or environment variable
+  changes. This is the visible name only.
+- No copy is rewritten beyond swapping the name. If a sentence reads awkwardly
+  with the new name, say so in the report rather than rewriting it.
+
+## Capitalisation
+
+The product is **Duesis**, capital D, the rest lower case, in running text and
+as the wordmark. Not DUESIS, not duesis, except where an existing style rule
+already uppercases a whole line.
+
+## Tests
+
+Every test that asserts the old string is a test this phase deliberately
+changes. Update them and list them. Add one test that fails if "Homework Hub"
+appears anywhere in the rendered interface, at both sizes, signed out and in
+the demo — the same shape as the no-"safe" sweep in the other project.
+
+## Done when
+
+- "Homework Hub" appears nowhere a visitor can see it, and a test enforces it
+- "Duesis" appears in the top bar, the tab title, the manifest, the sign-in
+  card and the footer
+- The tagline and the mark are unchanged; no route or table changed
+- `?demo` works, every existing test passes flag off and on, changed tests are
+  named, no console errors
+- Merged to `main`, both branches pushed, live on duesis.com

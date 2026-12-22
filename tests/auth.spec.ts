@@ -1,5 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { FEATURES } from '../src/lib/features';
+import { USERS } from './helpers';
 
 /**
  * These run against the build that has Supabase env vars set (see
@@ -12,7 +14,7 @@ test.describe('sign-in gate', () => {
   test('a configured deployment asks for an email before anything else', async ({ page }) => {
     await page.goto('/dashboard');
 
-    await expect(page.locator('.signin-card')).toContainText('Homework Hub');
+    await expect(page.locator('.signin-card')).toContainText('Duesis');
     await expect(page.locator('#signin-email')).toBeVisible();
     await expect(page.locator('button:has-text("Email me a sign-in link")')).toBeVisible();
   });
@@ -291,7 +293,7 @@ test.describe('landing page', () => {
   test('the reminder is said for what it is, and no other product is named', async ({ page }) => {
     await page.goto('/');
     const text = await page.locator('.landing').innerText();
-    expect(text).toMatch(/notification in your browser, from 6 pm the evening before, while Homework Hub is open on that device/);
+    expect(text).toMatch(/notification in your browser, from 6 pm the evening before, while Duesis is open on that device/);
     expect(text).toMatch(/not an email and not a phone push/);
     expect(text).not.toMatch(/ticktick|google|classroom app|canvas|schoology|notion/i);
   });
@@ -389,5 +391,117 @@ test.describe('landing page', () => {
     await expect(row).toHaveCount(1);
     await expect(row).toContainText('Limits practice set');
     await expect(row).toContainText('Posted by Ms. Anderson (teacher) · No one yet');
+  });
+});
+
+/**
+ * Phase 7c: the app is called Duesis. The old working title may not appear
+ * anywhere a visitor could meet it: text, tab title, meta tags, tooltips,
+ * labels, or the phones on the landing. This build has both sides of the door,
+ * so one sweep covers signed out and the demo.
+ */
+const OLD_NAME = /homework[\s\u00a0_-]*hub/i;
+const SIZES = [
+  { name: 'phone', width: 375, height: 800 },
+  { name: 'desktop', width: 1280, height: 800 },
+];
+/** One demo account per role the picker offers. */
+const DEMO_ROLES = [
+  { role: 'student', id: USERS.mina },
+  { role: 'teacher', id: USERS.anderson },
+  ...(FEATURES.full
+    ? [{ role: 'counselor', id: USERS.rivera }, { role: 'parent', id: USERS.kim }]
+    : []),
+];
+
+/** Every place the old name shows in this page, or in a page framed inside it. */
+async function oldNameIn(page: Page, where: string) {
+  const found: string[] = [];
+  for (const frame of page.frames()) {
+    // Markup catches attributes and hidden text; textContent catches a name
+    // split across elements.
+    const { markup, text } = await frame.evaluate(() => ({
+      markup: document.documentElement.outerHTML,
+      text: document.documentElement.textContent ?? '',
+    }));
+    for (const source of [markup, text]) {
+      const at = source.search(OLD_NAME);
+      if (at >= 0) found.push(`${where} (${frame.url()}): …${source.slice(Math.max(0, at - 60), at + 40)}…`);
+    }
+  }
+  return found;
+}
+
+test.describe('the app is called Duesis', () => {
+  for (const { name, width, height } of SIZES) {
+    test(`the old name is nowhere, signed out, on a ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+
+      await page.goto('/');
+      await expect(page).toHaveTitle("Duesis — every class's due dates in one place");
+      await expect(page.locator('.landing-nav .landing-brand')).toHaveText('Duesis');
+      await expect(page.locator('.landing-foot .landing-brand')).toHaveText('Duesis');
+      // The phones load as they come near; wait for each so its page is swept.
+      const phones = page.locator('.phone');
+      await expect(phones).toHaveCount(4);
+      for (const phone of await phones.all()) {
+        await phone.scrollIntoViewIfNeeded();
+        await expect(phone.frameLocator('iframe').locator('.topbar .chip')).toHaveCount(1);
+      }
+      const found = await oldNameIn(page, 'landing');
+
+      for (const path of ['/sign-in', '/calendar']) {
+        await page.goto(path);
+        await expect(page.locator('.signin-card h1')).toHaveText('Duesis');
+        found.push(...await oldNameIn(page, path));
+      }
+
+      expect(found).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+
+    for (const { role, id } of DEMO_ROLES) {
+      test(`the old name is nowhere in the demo, as a ${role} on a ${name}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+
+        const paths = [
+          '/calendar', '/market', '/courses', '/courses/browse', '/courses/manage', '/courses/import',
+          '/courses/c-alg2', '/courses/c-alg2/assignments', '/courses/c-alg2/people',
+          '/dashboard', '/homework', '/discussions', '/family', '/counselor',
+        ];
+        const found: string[] = [];
+        await page.goto('/?demo');
+        await page.selectOption('#user', id);
+        for (const path of paths) {
+          await page.goto(path);
+          await expect(page.locator('.topbar .name')).toHaveText('Duesis');
+          await expect(page.locator('.topbar .chip').first()).toHaveText(role);
+          await expect(page).toHaveTitle(/^Duesis/);
+          // Lazy pages: wait for the page itself, not its placeholder.
+          await expect(page.locator('.content')).not.toBeEmpty();
+          await page.waitForLoadState('networkidle');
+          found.push(...await oldNameIn(page, path));
+        }
+
+        expect(found).toEqual([]);
+        expect(errors).toEqual([]);
+      });
+    }
+  }
+
+  // Loading lines, error messages, the calendar file and the weekly email only
+  // show for a moment or not at all in a sweep. They all ship in these files.
+  test('the old name is in nothing the site ships', async () => {
+    const files = readdirSync('dist-auth', { recursive: true, encoding: 'utf8' })
+      .filter((f) => /\.(html|js|css|svg|json|webmanifest)$/.test(f));
+    expect(files.some((f) => f.endsWith('.js'))).toBe(true);
+    const found = files.filter((f) => /homework\s+hub/i.test(readFileSync(`dist-auth/${f}`, 'utf8')));
+    expect(found).toEqual([]);
   });
 });

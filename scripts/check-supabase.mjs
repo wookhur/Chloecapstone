@@ -54,7 +54,7 @@ const fail = (m, hint) => {
   if (hint) note(hint);
 };
 
-console.log('\nHomework Hub — Supabase check\n');
+console.log('\nDuesis — Supabase check\n');
 
 console.log('Environment');
 if (!url || url.includes('YOUR-PROJECT')) {

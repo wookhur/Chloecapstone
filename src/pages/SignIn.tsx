@@ -30,7 +30,7 @@ function readableError(err: unknown): string {
     return "That doesn't look like a valid email address.";
   }
   if (/signups not allowed|not authorized|disabled/i.test(raw)) {
-    return "That address isn't set up for Homework Hub yet. Ask the school office to add it.";
+    return "That address isn't set up for Duesis yet. Ask the school office to add it.";
   }
   return raw;
 }
@@ -62,7 +62,7 @@ export default function SignIn() {
           <span className="signin-mark" aria-hidden="true">
             <BrandMark size="26" />
           </span>
-          <h1>Homework Hub</h1>
+          <h1>Duesis</h1>
         </div>
         <p className="signin-tagline">Every class's due dates in one place.</p>
 

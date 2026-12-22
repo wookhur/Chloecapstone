@@ -113,7 +113,7 @@ export default function App() {
   // so this stretch stays plain and the skeleton waits until there's something
   // certain to stand in for.
   if (authLoading) {
-    return <div className="center-screen" role="status">Loading Homework Hub…</div>;
+    return <div className="center-screen" role="status">Loading Duesis…</div>;
   }
 
   // With Supabase connected, nothing is reachable until you sign in. The front
@@ -125,7 +125,7 @@ export default function App() {
         <Route
           path="/"
           element={
-            <Suspense fallback={<div className="center-screen" role="status">Loading Homework Hub…</div>}>
+            <Suspense fallback={<div className="center-screen" role="status">Loading Duesis…</div>}>
               <Landing />
             </Suspense>
           }
@@ -147,13 +147,13 @@ export default function App() {
     return (
       <div className="app-shell rail-layout">
         <aside className="global-rail">
-          <div className="rail-brand" title="Homework Hub"><BrandMark /></div>
+          <div className="rail-brand" title="Duesis"><BrandMark /></div>
         </aside>
         <div className="rail-main">
           <header className="topbar">
             <div className="brand">
               <BrandMark size="20" />
-              <span className="name">Homework Hub</span>
+              <span className="name">Duesis</span>
             </div>
           </header>
           <main className="content"><Skeleton /></main>
@@ -170,7 +170,7 @@ export default function App() {
         <main className="signin-card">
           <div className="signin-lockup">
             <span className="signin-mark" aria-hidden="true"><BrandMark size="26" /></span>
-            <h1>Homework Hub</h1>
+            <h1>Duesis</h1>
           </div>
           <div className="signin-sent">
             <span className="signin-sent-mark is-waiting" aria-hidden="true">
@@ -221,7 +221,7 @@ export default function App() {
     <div className="app-shell rail-layout">
       <a className="skip-link" href="#main">Skip to content</a>
       <aside className="global-rail">
-        <div className="rail-brand" title="Homework Hub">
+        <div className="rail-brand" title="Duesis">
           <BrandMark />
         </div>
         {nav.map((item) => (
@@ -250,7 +250,7 @@ export default function App() {
         <header className="topbar">
           <div className="brand">
             <BrandMark size="20" />
-            <span className="name">Homework Hub</span>
+            <span className="name">Duesis</span>
             <span className="chip ml-2">
               {currentUser?.role ?? '—'}
             </span>
